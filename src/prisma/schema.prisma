@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum userRoles {
+  owner
+  kasir
+}
+
+model Users {
+  id String @id @default(uuid())
+
+  name      String
+  username  String    @unique
+  email     String    @unique
+  password  String
+  role      userRoles
+  isActive  Boolean   @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  sales     Sales[]
+
+  @@map("users")
+}
+
+model Customers {
+  id           String    @id @default(uuid())
+  name         String
+  phoneNumber  String    @map("phone_number")
+  photo        String?
+  studyProgram String?   @map("study_program")
+  cohortYear   String?   @map("cohort_year")
+  notes        String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime?
+
+  @@map("customers")
+}
+
+enum Units {
+  kg
+  pcs
+  mg
+  g
+  pack
+}
+
+enum ProductCategories {
+  makanan
+  minuman
+  paket
+}
+
+model Products {
+  id          String            @id @default(uuid())
+  code        String
+  name        String
+  price       Int
+  unit        Units
+  category    ProductCategories
+  images      String?
+  notes       String?
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  saleDetails SaleDetails[]
+  inventories Inventories[]
+
+  @@map("products")
+}
+
+enum SalePaymentMethod {
+  cash
+  transfer
+  qris
+}
+
+enum SaleStatus {
+  po
+  draft
+  cancel
+  saleDetails
+}
+
+model Sales {
+  id            String            @id @default(uuid())
+  cashier       Users             @relation(fields: [cashierId], references: [id])
+  cashierId     String            @map("cashier_id")
+  code          String
+  customerName  String?           @map("customer_name")
+  customerPhone String?           @map("customer_phone")
+  totalPrice    Int               @map("total_price")
+  proofPayment  String?           @map("proof_payment")
+  paymentMethod SalePaymentMethod @map("payment_method")
+  discount      Int?
+  notes         String?
+  status        SaleStatus
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  saleDetails SaleDetails[]
+
+  @@map("sales")
+}
+
+model SaleDetails {
+  id        String   @id @default(uuid())
+  sales     Sales    @relation(fields: [salesId], references: [id])
+  salesId   String   @map("sale_id")
+  product   Products @relation(fields: [productId], references: [id])
+  productId String   @map("product_id")
+  quantity  Int
+  unitPrice Int      @map("unit_price")
+  subtotal  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sale_details")
+}
+
+model Inventories {
+  id           String   @id @default(uuid())
+  product      Products @relation(fields: [productId], references: [id])
+  productId    String   @map("product_id")
+  stock        Int
+  currentStock Int      @map("current_stock")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  stocks       Stocks[]
+
+  @@map("inventories")
+}
+
+model Stocks {
+  id          String      @id @default(uuid())
+  inventory   Inventories @relation(fields: [inventoryId], references: [id])
+  inventoryId String      @map("inventory_id")
+  stock       Int
+  datetime    DateTime
+  notes       String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@map("stocks")
+}
+
+model Purchases {
+  id                String              @id @default(uuid())
+  code              String
+  buyerName         String?             @map("buyer_name")
+  totalPayyed       Int                 @map("total_payyed")
+  paymentProof      String?             @map("payment_proof")
+  date              DateTime?
+  notes             String?
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  purchasingDetails PurchasingDetails[]
+
+  @@map("purchases")
+}
+
+model PurchasingDetails {
+  id           String    @id @default(uuid())
+  purchasing   Purchases @relation(fields: [purchasingId], references: [id])
+  purchasingId String    @map("purchasing_id")
+  price        Int
+  quantity     Int
+  units        Units
+  subtotal     Int
+  productImage String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("purchasing_details")
+}
