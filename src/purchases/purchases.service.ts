@@ -30,12 +30,24 @@ export class PurchasesService {
   async findAll(
     page = 1,
     limit = 10,
+    search?: string,
   ): Promise<{
     items: PurchaseEntity[];
     meta: { page: number; limit: number; total: number; totalPages: number };
   }> {
+    const keyword = search?.trim();
+    const where = keyword
+      ? {
+          OR: [
+            { code: { contains: keyword, mode: 'insensitive' as const } },
+            { buyerName: { contains: keyword, mode: 'insensitive' as const } },
+          ],
+        }
+      : undefined;
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.purchases.findMany({
+        where,
         select: {
           id: true,
           code: true,
@@ -46,25 +58,25 @@ export class PurchasesService {
           notes: true,
           createdAt: true,
           updatedAt: true,
-          purchasingDetails: {
-            select: {
-              id: true,
-              purchasingId: true,
-              price: true,
-              quantity: true,
-              units: true,
-              subtotal: true,
-              productImage: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          },
+          // purchasingDetails: {
+          //   select: {
+          //     id: true,
+          //     purchasingId: true,
+          //     price: true,
+          //     quantity: true,
+          //     units: true,
+          //     subtotal: true,
+          //     productImage: true,
+          //     createdAt: true,
+          //     updatedAt: true,
+          //   },
+          // },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.purchases.count(),
+      this.prisma.purchases.count({ where }),
     ]);
 
     return {

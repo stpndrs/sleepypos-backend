@@ -46,6 +46,7 @@ export class PurchasesController {
   async findAll(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
+    @Query('search') search = '',
     @Res() res: Response,
   ) {
     try {
@@ -54,6 +55,7 @@ export class PurchasesController {
       const { items, meta } = await this.purchasesService.findAll(
         currentPage,
         perPage,
+        search,
       );
       return successResponse(
         res,

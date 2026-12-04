@@ -22,5 +22,5 @@ export class PurchaseEntity {
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
-  purchasingDetails: PurchasingDetailEntity[];
+  purchasingDetails?: PurchasingDetailEntity[];
 }
