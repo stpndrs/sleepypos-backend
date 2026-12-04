@@ -15,6 +15,9 @@ COPY . .
 ARG DATABASE_URL=postgresql://sleepypos:sleepypos@db:5432/sleepypos?schema=public
 RUN DATABASE_URL=$DATABASE_URL npx prisma generate
 
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
 
 CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && npm run start:dev"]
