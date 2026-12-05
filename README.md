@@ -57,6 +57,62 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Run with Docker
+
+```bash
+# 1. Copy the environment file
+$ cp .env.example .env
+
+# 2. Build and run the app + database
+$ docker compose up -d --build
+
+# 3. Follow the app logs
+$ docker compose logs -f app
+
+# 4. (Optional) Load dummy data
+$ docker compose exec -T db psql -U sleepypos -d sleepypos < src/prisma/seed.sql
+```
+
+The `app` container automatically runs `prisma generate`, `prisma migrate deploy`, and the development server. The API is available at http://localhost:3000 and PostgreSQL at localhost:5432.
+
+Common commands:
+
+```bash
+$ docker compose restart app                             # restart the app
+$ docker compose restart db                              # restart the database
+$ docker compose up -d --build app                       # rebuild after dependency changes
+$ docker compose up -d --force-recreate app              # apply .env changes
+$ docker compose exec app sh                             # open a shell in the app container
+$ docker compose stop                                    # stop containers (data kept)
+$ docker compose down                                    # remove containers and network
+$ docker compose down -v                                 # remove containers and database volume
+```
+
+> `docker compose restart` does not reload `.env`. Use `docker compose up -d --force-recreate app` after changing it.
+
+## Run without Docker
+
+Requires Node.js 24+ and PostgreSQL 17. Make sure `DATABASE_URL` in `.env` points to your local database.
+
+```bash
+$ npm install
+$ npx prisma generate
+$ npx prisma migrate deploy
+
+# development (watch mode)
+$ npm run start:dev
+
+# production build
+$ npm run build
+$ npm run start:prod
+```
+
+Load dummy data from the host:
+
+```bash
+$ psql "postgresql://sleepypos:sleepypos@localhost:5432/sleepypos" < src/prisma/seed.sql
+```
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
