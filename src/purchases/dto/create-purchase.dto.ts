@@ -11,7 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Units } from '../../generated/prisma/enums.js';
+import { Units } from '../../../generated/prisma/enums.js';
 
 export class CreatePurchasingDetailDto {
   @IsInt()

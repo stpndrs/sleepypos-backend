@@ -1,4 +1,4 @@
-import type { Units } from '../../generated/prisma/enums.js';
+import type { Units } from '../../../generated/prisma/enums.js';
 
 export class PurchasingDetailEntity {
   id: string;

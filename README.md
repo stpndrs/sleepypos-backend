@@ -70,7 +70,7 @@ $ docker compose up -d --build
 $ docker compose logs -f app
 
 # 4. (Optional) Load dummy data
-$ docker compose exec -T db psql -U sleepypos -d sleepypos < src/prisma/seed.sql
+$ docker compose exec -T db psql -U sleepypos -d sleepypos < prisma/seed.sql
 ```
 
 The `app` container automatically runs `prisma generate`, `prisma migrate deploy`, and the development server. The API is available at http://localhost:3000 and PostgreSQL at localhost:5432.
@@ -110,7 +110,7 @@ $ npm run start:prod
 Load dummy data from the host:
 
 ```bash
-$ psql "postgresql://sleepypos:sleepypos@localhost:5432/sleepypos" < src/prisma/seed.sql
+$ psql "postgresql://sleepypos:sleepypos@localhost:5432/sleepypos" < prisma/seed.sql
 ```
 
 ## Deployment

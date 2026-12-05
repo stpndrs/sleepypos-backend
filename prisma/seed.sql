@@ -1,5 +1,5 @@
 -- Dummy data for local development. Safe to re-run: existing ids are skipped.
--- Run: docker compose exec -T db psql -U sleepypos -d sleepypos < src/prisma/seed.sql
+-- Run: docker compose exec -T db psql -U sleepypos -d sleepypos < prisma/seed.sql
 
 INSERT INTO users (id, name, username, email, password, role, is_active, created_at, updated_at)
 VALUES
