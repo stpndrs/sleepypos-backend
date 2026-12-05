@@ -1,34 +1,59 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { InventoriesService } from './inventories.service.js';
-import { CreateInventoryDto } from './dto/create-inventory.dto.js';
-import { UpdateInventoryDto } from './dto/update-inventory.dto.js';
 
 @Controller('inventories')
 export class InventoriesController {
   constructor(private readonly inventoriesService: InventoriesService) {}
 
-  @Post()
-  create(@Body() createInventoryDto: CreateInventoryDto) {
-    return this.inventoriesService.create(createInventoryDto);
-  }
-
   @Get()
-  findAll() {
-    return this.inventoriesService.findAll();
+  async findAll(
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+    @Query('search') search = '',
+    @Res() res: Response,
+  ) {
+    try {
+      const currentPage = Math.max(Number(page) || 1, 1);
+      const perPage = Math.min(Math.max(Number(limit) || 10, 1), 100);
+      const { items, meta } = await this.inventoriesService.findAll(
+        currentPage,
+        perPage,
+        search,
+      );
+      return successResponse(
+        res,
+        'Inventories retrieved successfully',
+        items,
+        meta,
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.inventoriesService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateInventoryDto: UpdateInventoryDto) {
-    return this.inventoriesService.update(+id, updateInventoryDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.inventoriesService.remove(+id);
+  async findOne(@Param('id') id: string, @Res() res: Response) {
+    try {
+      const inventory = await this.inventoriesService.findOne(id);
+      return successResponse(
+        res,
+        'Inventory retrieved successfully',
+        inventory,
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
   }
 }
