@@ -49,4 +49,6 @@ export class UpdatePurchaseDto {
   @ValidateNested({ each: true })
   @Type(() => UpdatePurchasingDetailDto)
   purchasingDetails: UpdatePurchasingDetailDto[];
+
+  
 }

@@ -100,7 +100,7 @@ export class InventoriesService {
       this.prisma.saleDetails.findMany({
         where: {
           productId: inventory.productId,
-          sales: { status: 'saleDetails' },
+          sales: { status: 'paid' },
         },
         select: {
           id: true,
@@ -137,8 +137,7 @@ export class InventoriesService {
         type: 'sale' as const,
         qty: detail.quantity,
         units: inventory.product.unit,
-        date: detail.sales.createdAt,
-        notes: detail.sales.notes,
+        date: detail.createdAt,
         createdAt: detail.createdAt,
         updatedAt: detail.updatedAt,
       })),

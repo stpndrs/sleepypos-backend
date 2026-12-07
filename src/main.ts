@@ -1,12 +1,45 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { ValidationError } from 'class-validator';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true, transform: true,
+      exceptionFactory: (errors: ValidationError[]) => {
+        const formattedErrors = formatValidationErrors(errors);
+        return new BadRequestException({
+          success: false,
+          message: 'Validation failed',
+          errors: formattedErrors,
+        });
+      },
+    }),
   );
   await app.listen(process.env.PORT ?? 3000);
+}
+
+function formatValidationErrors(
+  errors: ValidationError[],
+  parentPath = '',
+  result: Record<string, string[]> = {},
+): Record<string, string[]> {
+  for (const error of errors) {
+    const currentPath = parentPath
+      ? `${parentPath}.${error.property}`
+      : error.property;
+
+    if (error.constraints) {
+      result[currentPath] = Object.values(error.constraints);
+    }
+
+    if (error.children && error.children.length > 0) {
+      formatValidationErrors(error.children, currentPath, result);
+    }
+  }
+
+  return result;
 }
 await bootstrap();

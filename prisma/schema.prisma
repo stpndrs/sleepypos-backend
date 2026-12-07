@@ -90,7 +90,7 @@ enum SaleStatus {
   po
   draft
   cancel
-  saleDetails
+  paid
 }
 
 model Sales {
@@ -115,16 +115,17 @@ model Sales {
 }
 
 model SaleDetails {
-  id        String   @id @default(uuid())
-  sales     Sales    @relation(fields: [salesId], references: [id])
-  salesId   String   @map("sale_id")
-  product   Products @relation(fields: [productId], references: [id])
-  productId String   @map("product_id")
-  quantity  Int
-  unitPrice Int      @map("unit_price")
-  subtotal  Int
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id          String   @id @default(uuid())
+  sales       Sales    @relation(fields: [saleId], references: [id])
+  saleId      String   @map("sale_id")
+  product     Products @relation(fields: [productId], references: [id])
+  productId   String   @map("product_id")
+  quantity    Int
+  unitPrice   Int      @map("unit_price")
+  subtotal    Int
+  productUnit Units    @map("product_unit")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("sale_details")
 }
@@ -133,8 +134,8 @@ model Inventories {
   id           String   @id @default(uuid())
   product      Products @relation(fields: [productId], references: [id])
   productId    String   @map("product_id")
-  stock        Int
-  currentStock Int      @map("current_stock")
+  stock        Int // stok awal ketika baru masuk 
+  currentStock Int      @map("current_stock") // untuk mendapatkan stok sekarang yang akan digunakan di transaksi
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
   stocks       Stocks[]

@@ -10,7 +10,7 @@ import { PurchaseEntity } from './entities/purchase.entity.js';
 
 @Injectable()
 export class PurchasesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async create(dto: CreatePurchaseDto): Promise<PurchaseEntity> {
     return this.prisma.purchases.create({
@@ -38,11 +38,11 @@ export class PurchasesService {
     const keyword = search?.trim();
     const where = keyword
       ? {
-          OR: [
-            { code: { contains: keyword, mode: 'insensitive' as const } },
-            { buyerName: { contains: keyword, mode: 'insensitive' as const } },
-          ],
-        }
+        OR: [
+          { code: { contains: keyword, mode: 'insensitive' as const } },
+          { buyerName: { contains: keyword, mode: 'insensitive' as const } },
+        ],
+      }
       : undefined;
 
     const [items, total] = await this.prisma.$transaction([
