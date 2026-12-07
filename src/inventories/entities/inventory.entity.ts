@@ -19,7 +19,6 @@ export class InventoryDetailEntity{
   qty: number;
   units: Units;
   date: Date;
-  notes: string | null;
   reference?: { id: string; code: string };
   createdAt: Date;
   updatedAt: Date;
