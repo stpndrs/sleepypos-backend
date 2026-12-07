@@ -5,7 +5,7 @@ export class Product {
     code: string
     name: string
     price: number
-    units: Units
+    unit: Units
     category: ProductCategories
     images: string | null
     notes: string | null

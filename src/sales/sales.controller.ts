@@ -9,10 +9,11 @@ import {
 	Res,
 	HttpStatus,
 	Query,
+	Put,
 } from '@nestjs/common';
 import { SalesService } from './sales.service.js';
 import { CreateSaleDto } from './dto/create-sale.dto.js';
-import { UpdateSaleDto } from './dto/update-sale.dto.js';
+import { UpdateSaleDto, UpdateSaleStatusDto } from './dto/update-sale.dto.js';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import type { Response } from 'express';
 
@@ -22,6 +23,11 @@ export class SalesController {
 
 	@Post()
 	async create(@Body() createSaleDto: CreateSaleDto, @Res() res: Response) {
+		// flow status :
+		/**
+		 * Jika menekan tombol draft (disampingnya place order) maka status menjadi draft. jika place order maka menjadi paid 
+		 * Jika masih draft, maka masih bisa mengakses status di cancel 
+		 */
 		try {
 			const sale = await this.salesService.create(createSaleDto);
 			return successResponse(
@@ -38,18 +44,12 @@ export class SalesController {
 
 	@Get()
 	async findAll(
-		@Query('page') page = '1',
-		@Query('limit') limit = '10',
 		@Query('search') search = '',
 		@Res() res: Response,
 	) {
 		try {
-			const currentPage = Math.max(Number(page) || 1, 1);
-			const perPage = Math.min(Math.max(Number(limit) || 10, 1), 100);
 			const { items, meta } = await this.salesService.findAll(
-				currentPage,
-				perPage,
-				search,
+				search
 			);
 			return successResponse(res, 'Sales retrieved successfully', items, meta);
 		} catch (error) {
@@ -67,12 +67,17 @@ export class SalesController {
 		}
 	}
 
-	@Patch(':id')
+	@Put(':id')
 	async update(
 		@Param('id') id: string,
 		@Body() updateSaleDto: UpdateSaleDto,
 		@Res() res: Response,
 	) {
+		// flow status :
+		/**
+		 * Jika menekan tombol draft (disampingnya place order) maka status menjadi draft. jika place order maka menjadi paid 
+		 * Jika masih draft, maka masih bisa mengakses status di cancel 
+		 */
 		try {
 			const sale = await this.salesService.update(id, updateSaleDto);
 			return successResponse(res, 'Sale updated successfully', sale);
@@ -81,11 +86,20 @@ export class SalesController {
 		}
 	}
 
-	@Delete(':id')
-	async remove(@Param('id') id: string, @Res() res: Response) {
+	@Patch(':id/cancel')
+	async cancel(
+		@Param('id') id: string,
+		@Body() updateSaleStatusDto: UpdateSaleStatusDto,
+		@Res() res: Response,
+	) {
+		// flow status :
+		/**
+		 * Jika menekan tombol draft (disampingnya place order) maka status menjadi draft. jika place order maka menjadi paid 
+		 * Jika masih draft, maka masih bisa mengakses status di cancel 
+		 */
 		try {
-			const removed = await this.salesService.remove(id);
-			return successResponse(res, 'Sale deleted successfully', removed);
+			const sale = await this.salesService.update(id, updateSaleStatusDto);
+			return successResponse(res, 'Sale updated successfully', sale);
 		} catch (error) {
 			return handleErrorResponse(res, error);
 		}

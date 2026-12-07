@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ForbiddenException,
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
@@ -14,8 +15,7 @@ export class SalesService {
 	constructor(private readonly prisma: PrismaService) { }
 
 	async create(dto: CreateSaleDto) {
-
-		const result = await this.prisma.$transaction(async (tx) => {
+		return await this.prisma.$transaction(async (tx) => {
 			// jika status paid, maka stok dikurangi
 			if (dto.status.match(SaleStatus.paid)) {
 				for (const item of dto.saleDetails) {
@@ -32,21 +32,22 @@ export class SalesService {
 					}
 
 					// validasi stok cukup
-					if (item.quantity <= inventory.currentStock) {
-						// jika cukup maka update inventory dan kurangi stok
-						await tx.inventories.update({
-							where: { id: inventory.id },
-							data: {
-								currentStock: inventory.currentStock - item.quantity
-							}
-						})
+					if (item.quantity > inventory.currentStock) {
+						throw new BadRequestException(`The ${product?.name} stock is less then ${item.quantity}`)
 					}
+					// jika cukup maka update inventory dan kurangi stok
+					await tx.inventories.update({
+						where: { id: inventory.id },
+						data: {
+							currentStock: inventory.currentStock - item.quantity
+						}
+					})
 				}
 			}
 
-			tx.sales.create({
+			return tx.sales.create({
 				data: {
-					cashierId: 'aaa', // Ganti dengan ID kasir dari auth/DTO jika sudah tersedia
+					cashierId: 'd358643c-bd07-4f53-8b84-340d3d10bee8', // Ganti dengan ID kasir dari auth/DTO jika sudah tersedia
 					code: dto.code,
 					customerName: dto.customerName ?? null,
 					customerPhone: dto.customerPhone ?? null,
@@ -70,12 +71,9 @@ export class SalesService {
 			})
 
 		})
-
-
-
 	}
 
-	async findAll(page = 1, limit = 10, search?: string) {
+	async findAll(search?: string) {
 		const keyword = search?.trim();
 		const where = keyword
 			? {
@@ -114,16 +112,13 @@ export class SalesService {
 					createdAt: true,
 					updatedAt: true,
 				},
-				orderBy: { createdAt: 'desc' },
-				skip: (page - 1) * limit,
-				take: limit,
 			}),
 			this.prisma.sales.count({ where }),
 		]);
 
 		return {
 			items,
-			meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+			meta: { total },
 		};
 	}
 
@@ -147,7 +142,25 @@ export class SalesService {
 				discount: true,
 				notes: true,
 				status: true,
-				saleDetails: true,
+				saleDetails: {
+					select: {
+						id: true,
+						product: {
+							select: {
+								id: true,
+								code: true,
+								name: true,
+								price: true,
+								unit: true,
+								category: true
+							}
+						},
+						unitPrice: true,
+						quantity: true,
+						productUnit: true,
+						subtotal: true,
+					}
+				},
 				createdAt: true,
 				updatedAt: true,
 			},
@@ -161,7 +174,10 @@ export class SalesService {
 	}
 
 	async update(id: string, dto: UpdateSaleDto) {
-		await this.findOne(id);
+		const sale = await this.prisma.sales.findUnique({ where: { id } });
+		if (!sale) throw new NotFoundException(`Sale with id ${id} not found`)
+		if (sale.status != 'draft' && dto.status === 'cancel') throw new ForbiddenException('This sale can not be canceled, because the status is not on draft')
+		else if (sale.status != 'draft') throw new ForbiddenException(`Sale with id ${id} is not on draft`)
 
 		return this.prisma.$transaction(async (tx) => {
 			await tx.sales.update({
@@ -219,6 +235,13 @@ export class SalesService {
 				}
 
 				for (const detail of dto.saleDetails) {
+					const product = await tx.products.findUnique({
+						where: { id: detail.productId },
+					});
+					if (!product) {
+						throw new NotFoundException(`Product with id ${detail.productId} not found`);
+					}
+
 					const data = {
 						productId: detail.productId,
 						unitPrice: detail.unitPrice,
@@ -237,6 +260,30 @@ export class SalesService {
 							data: { ...data, saleId: id },
 						});
 					}
+
+					// pengecekan pengurangan stok
+					if (dto?.status?.match(SaleStatus.paid)) {
+						const inventory = await tx.inventories.findFirst({
+							where: { productId: detail.productId },
+							orderBy: { createdAt: "desc" }
+						})
+
+						if (!inventory) {
+							throw new NotFoundException(`Inventory with id ${detail.productId} not found`);
+						}
+
+						// validasi stok cukup
+						if (detail.quantity > inventory.currentStock) {
+							throw new BadRequestException(`The ${product?.name} stock is less then ${detail.quantity}`)
+						}
+						// jika cukup maka update inventory dan kurangi stok
+						await tx.inventories.update({
+							where: { id: inventory.id },
+							data: {
+								currentStock: inventory.currentStock - detail.quantity
+							}
+						})
+					}
 				}
 			}
 
@@ -245,16 +292,5 @@ export class SalesService {
 				include: { saleDetails: true },
 			});
 		});
-	}
-
-	async remove(id: string): Promise<{ id: string }> {
-		await this.findOne(id);
-
-		await this.prisma.$transaction([
-			this.prisma.saleDetails.deleteMany({ where: { saleId: id } }),
-			this.prisma.sales.delete({ where: { id } }),
-		]);
-
-		return { id };
 	}
 }
