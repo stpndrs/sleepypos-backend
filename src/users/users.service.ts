@@ -3,8 +3,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
-import { promisify } from 'node:util';
 import { Prisma } from '../../generated/prisma/browser.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -38,7 +36,11 @@ export class UsersService {
         },
       });
     } catch (error) {
-      throw this.mapWriteError(error);
+      if (this.isPrismaError(error, 'P2002')) {
+        throw new ConflictException('Username or email already exists');
+      }
+
+      throw error;
     }
   }
 
@@ -130,7 +132,11 @@ export class UsersService {
         },
       });
     } catch (error) {
-      throw this.mapWriteError(error);
+      if (this.isPrismaError(error, 'P2002')) {
+        throw new ConflictException('Username or email already exists');
+      }
+
+      throw error;
     }
   }
 
@@ -140,23 +146,26 @@ export class UsersService {
     try {
       return await this.prisma.users.delete({
         where: { id },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
     } catch (error) {
-      throw this.mapWriteError(error);
-    }
-  }
+      if (this.isPrismaError(error, 'P2003')) {
+        throw new ConflictException(
+          'User cannot be deleted because they have related sales',
+        );
+      }
 
-  private mapWriteError(error: unknown): unknown {
-    if (this.isPrismaError(error, 'P2002')) {
-      return new ConflictException('Username or email already exists');
+      throw error;
     }
-    if (this.isPrismaError(error, 'P2003')) {
-      throw new ConflictException(
-        'User cannot be deleted because they have related sales',
-      );
-    }
-
-    return error;
   }
 
   private isPrismaError(error: unknown, code: string): boolean {
