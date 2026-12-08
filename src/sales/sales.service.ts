@@ -8,7 +8,7 @@ import { CreateSaleDto } from './dto/create-sale.dto.js';
 import { UpdateSaleDto } from './dto/update-sale.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SaleStatus } from '../../generated/prisma/enums.js';
-import { SaleDetails } from './entities/sale.entity.js';
+import { Prisma } from '../../generated/prisma/browser.js';
 
 @Injectable()
 export class SalesService {
@@ -73,21 +73,25 @@ export class SalesService {
 		})
 	}
 
-	async findAll(search?: string) {
+	async findAll(search?: string, startDate?: Date | string,
+		endDate?: Date | string) {
 		const keyword = search?.trim();
-		const where = keyword
-			? {
-				OR: [
-					{ code: { contains: keyword, mode: 'insensitive' as const } },
-					{
-						customerName: {
-							contains: keyword,
-							mode: 'insensitive' as const,
-						},
-					},
-				],
-			}
-			: undefined;
+		const whereOr: Prisma.SalesWhereInput[] = [];
+
+		if (keyword) {
+			whereOr.push({ code: { contains: keyword, mode: 'insensitive' } });
+			whereOr.push({ customerName: { contains: keyword, mode: 'insensitive' } });
+		}
+
+		const where: Prisma.SalesWhereInput = {
+			...(whereOr.length > 0 && { OR: whereOr }),
+			...((startDate || endDate) && {
+				createdAt: {
+					...(startDate && { gte: new Date(startDate).toISOString() }),
+					...(endDate && { lte: new Date(endDate).toISOString() }),
+				},
+			}),
+		};
 
 		const [items, total] = await this.prisma.$transaction([
 			this.prisma.sales.findMany({
@@ -111,6 +115,25 @@ export class SalesService {
 					status: true,
 					createdAt: true,
 					updatedAt: true,
+					saleDetails: {
+						select: {
+							id: true,
+							product: {
+								select: {
+									id: true,
+									code: true,
+									name: true,
+									price: true,
+									unit: true,
+									category: true
+								}
+							},
+							unitPrice: true,
+							quantity: true,
+							productUnit: true,
+							subtotal: true,
+						}
+					},
 				},
 			}),
 			this.prisma.sales.count({ where }),
