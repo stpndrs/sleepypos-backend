@@ -53,5 +53,7 @@ export const handleErrorResponse = (res: Response, error: unknown) => {
         ? (error.stack ?? null)
         : null;
 
+  console.log(message, stackTrace)
+
   return errorResponse(res, message, stackTrace, status);
 };
