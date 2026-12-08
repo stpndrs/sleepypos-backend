@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -12,12 +13,45 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  ExportField,
+  exportFile,
+  ExportFormat,
+} from '../utils/export-xlsx.js';
+import {
   handleErrorResponse,
   successResponse,
 } from '../utils/response.js';
 import { CreatePurchaseDto } from './dto/create-purchase.dto.js';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto.js';
 import { PurchasesService } from './purchases.service.js';
+
+export interface PurchaseExportItem {
+  id: string;
+  code: string;
+  buyerName: string;
+  date: string;
+  totalPayyed: number;
+  paymentProof: string;
+  notes: string;
+  detailId: string;
+  price: number;
+  quantity: number;
+  units: string;
+  subtotal: number;
+  productImage: string;
+}
+
+function formatDate(value: Date | null): string {
+  if (!value) {
+    return '-';
+  }
+
+  const date = new Date(value);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+
+  return `${day}/${month}/${date.getFullYear()}`;
+}
 
 @Controller('purchases')
 export class PurchasesController {
@@ -63,6 +97,117 @@ export class PurchasesController {
         items,
         meta,
       );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
+  @Get('export')
+  async export(
+    @Res() res: Response,
+    @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('format') format?: string,
+  ) {
+    try {
+      const validFormats: ExportFormat[] = ['xlsx', 'csv', 'pdf'];
+      const selectedFormat: ExportFormat = validFormats.includes(
+        format as ExportFormat,
+      )
+        ? (format as ExportFormat)
+        : 'xlsx';
+
+      let parsedStartDate: Date | undefined;
+      let parsedEndDate: Date | undefined;
+
+      if (startDate) {
+        parsedStartDate = new Date(startDate);
+        parsedStartDate.setHours(0, 0, 0, 0);
+      }
+
+      if (endDate) {
+        parsedEndDate = new Date(endDate);
+        parsedEndDate.setHours(23, 59, 59, 999);
+      }
+
+      if (
+        (parsedStartDate && Number.isNaN(parsedStartDate.getTime())) ||
+        (parsedEndDate && Number.isNaN(parsedEndDate.getTime()))
+      ) {
+        throw new BadRequestException('Invalid startDate or endDate');
+      }
+
+      const items = await this.purchasesService.findForExport(
+        search,
+        parsedStartDate,
+        parsedEndDate,
+      );
+
+      const fields: ExportField<PurchaseExportItem>[] = [
+        { header: 'ID', key: 'id', width: 40 },
+        { header: 'KODE PEMBELIAN', key: 'code', width: 25 },
+        { header: 'PEMBELI', key: 'buyerName', width: 25 },
+        { header: 'TANGGAL', key: 'date', width: 15 },
+        { header: 'TOTAL BAYAR', key: 'totalPayyed', width: 20 },
+        { header: 'BUKTI BAYAR', key: 'paymentProof', width: 25 },
+        { header: 'CATATAN', key: 'notes', width: 30 },
+        { header: 'ID DETAIL', key: 'detailId', width: 40 },
+        { header: 'HARGA SATUAN', key: 'price', width: 20 },
+        { header: 'QTY', key: 'quantity', width: 15 },
+        { header: 'SATUAN', key: 'units', width: 15 },
+        { header: 'SUBTOTAL', key: 'subtotal', width: 20 },
+        { header: 'GAMBAR PRODUK', key: 'productImage', width: 30 },
+      ];
+
+      const mappedItems: PurchaseExportItem[] = items.flatMap((purchase) => {
+        const baseSale = {
+          id: purchase.id,
+          code: purchase.code,
+          buyerName: purchase.buyerName ?? '-',
+          date: formatDate(purchase.date),
+          totalPayyed: Number(purchase.totalPayyed ?? 0),
+          paymentProof: purchase.paymentProof ?? '-',
+          notes: purchase.notes ?? '-',
+        };
+
+        if (
+          !purchase.purchasingDetails ||
+          purchase.purchasingDetails.length === 0
+        ) {
+          return [
+            {
+              ...baseSale,
+              detailId: '-',
+              price: 0,
+              quantity: 0,
+              units: '-',
+              subtotal: 0,
+              productImage: '-',
+            },
+          ];
+        }
+
+        return purchase.purchasingDetails.map((detail) => ({
+          ...baseSale,
+          detailId: detail.id,
+          price: Number(detail.price ?? 0),
+          quantity: Number(detail.quantity ?? 0),
+          units: detail.units ?? '-',
+          subtotal: Number(detail.subtotal ?? 0),
+          productImage: detail.productImage ?? '-',
+        }));
+      });
+
+      return await exportFile({
+        res,
+        items: mappedItems,
+        fields,
+        format: selectedFormat,
+        fileName: `laporan_pembelian_${new Date().toISOString().slice(0, 10)}`,
+        sheetName: 'Laporan Pembelian',
+        title: 'LAPORAN PEMBELIAN',
+      });
     } catch (error) {
       return handleErrorResponse(res, error);
     }
