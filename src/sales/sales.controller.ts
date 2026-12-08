@@ -17,7 +17,7 @@ import { UpdateSaleDto, UpdateSaleStatusDto } from './dto/update-sale.dto.js';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import type { Response } from 'express';
 import * as ExcelJS from 'exceljs';
-import { ExportField, exportFile } from '../utils/export-xlsx.js';
+import { ExportField, exportFile, ExportFormat } from '../utils/export-xlsx.js';
 
 export interface SalesItem {
 	id: string;
@@ -108,6 +108,10 @@ export class SalesController {
 		@Query('format') format?: string,
 	) {
 		try {
+			const validFormats: ExportFormat[] = ["xlsx", "csv", "pdf"];
+			const selectedFormat: ExportFormat = validFormats.includes(format as ExportFormat)
+				? (format as ExportFormat)
+				: "xlsx";
 			let parsedStartDate: Date | undefined;
 			let parsedEndDate: Date | undefined;
 
@@ -260,7 +264,7 @@ export class SalesController {
 				res,
 				items: mappedItems,
 				fields,
-				format: format === "csv" ? "csv" : "xlsx",
+				format: selectedFormat,
 				fileName: `laporan_penjualan_${new Date()}`,
 				sheetName: "Laporan Penjualan",
 			});
