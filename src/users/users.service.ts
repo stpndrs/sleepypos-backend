@@ -7,7 +7,7 @@ import { Prisma } from '../../generated/prisma/browser.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
-import { hashPassword } from '../utils/password.js';
+import { hashPassword } from '../utils/bcrypt.js';
 
 @Injectable()
 export class UsersService {
