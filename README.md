@@ -94,7 +94,7 @@ $ docker compose down -v                                 # remove containers and
 
 ## Run without Docker
 
-Requires Node.js 24+ and PostgreSQL 17. Make sure `DATABASE_URL` in `.env` points to your local database.
+Requires Node.js 24+ and PostgreSQL 17. Create the database first, then point `DATABASE_URL` in `.env` to your local database. Set `NODE_ENV=development` so error responses include stack traces; Docker always forces `production` for the `app` container.
 
 ```bash
 $ npm install
