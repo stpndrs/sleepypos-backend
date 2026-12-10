@@ -9,10 +9,38 @@ import { UpdateSaleDto } from './dto/update-sale.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SaleStatus } from '../../generated/prisma/enums.js';
 import { Prisma } from '../../generated/prisma/browser.js';
+import { join } from 'path';
+import * as fs from 'fs';
 
 @Injectable()
 export class SalesService {
 	constructor(private readonly prisma: PrismaService) { }
+
+	// Tambahkan method ini di dalam class SalesService
+	async updateProofPayment(id: string, filePath: string) {
+		const existingSale = await this.prisma.sales.findUnique({
+			where: { id },
+		});
+
+		if (!existingSale) {
+			throw new NotFoundException(`Transaksi dengan ID ${id} tidak ditemukan`);
+		}
+
+		// Hapus file lama jika transaksi sudah memiliki proofPayment sebelumnya
+		if (existingSale.proofPayment) {
+			const oldFilePath = join(process.cwd(), existingSale.proofPayment);
+			if (fs.existsSync(oldFilePath)) {
+				fs.unlinkSync(oldFilePath);
+			}
+		}
+
+		return await this.prisma.sales.update({
+			where: { id },
+			data: {
+				proofPayment: filePath,
+			},
+		});
+	}
 
 	async create(dto: CreateSaleDto) {
 		return await this.prisma.$transaction(async (tx) => {
@@ -194,6 +222,35 @@ export class SalesService {
 		}
 
 		return sale;
+	}
+
+	async findLastOne() {
+		const lastSale = await this.prisma.sales.findFirst({
+			orderBy: {
+				createdAt: 'desc',
+			},
+			select: {
+				code: true,
+			},
+		});
+
+		const prefix = 'PY-';
+		let nextNumber = 1;
+
+		if (lastSale && lastSale.code) {
+			const numericPart = lastSale.code.replace(/\D/g, '');
+			if (numericPart) {
+				nextNumber = parseInt(numericPart, 10) + 1;
+			}
+		}
+
+		const formattedNumber = String(nextNumber).padStart(3, '0');
+		const nextCode = `${prefix}${formattedNumber}`;
+
+		return {
+			lastCode: lastSale?.code || null,
+			nextCode,
+		};
 	}
 
 	async update(id: string, dto: UpdateSaleDto) {
