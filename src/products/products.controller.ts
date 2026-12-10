@@ -1,4 +1,22 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Res, HttpStatus, Query, Put } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Res,
+  HttpStatus,
+  Query,
+  Put,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import { existsSync, mkdirSync } from 'fs';
 import { ProductsService } from './products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto, UpdateProductStatusDto } from './dto/update-product.dto.js';
@@ -9,6 +27,51 @@ import { ProductCategories } from '../../generated/prisma/enums.js';
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) { }
+
+  @Post('upload-image')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: diskStorage({
+        destination: (req, file, callback) => {
+          const uploadPath = './uploads/products';
+          if (!existsSync(uploadPath)) {
+            mkdirSync(uploadPath, { recursive: true });
+          }
+          callback(null, uploadPath);
+        },
+        filename: (req, file, callback) => {
+          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `product-${uniqueSuffix}${ext}`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException('Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+      limits: {
+        fileSize: 2 * 1024 * 1024, // Maks 2MB
+      },
+    }),
+  )
+  uploadProductImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File gambar produk wajib diunggah!');
+    }
+
+    return {
+      message: 'Gambar produk berhasil diunggah',
+      data: {
+        filename: file.filename,
+        path: `/uploads/products/${file.filename}`,
+      },
+    };
+  }
 
   @Post()
   async create(
@@ -23,9 +86,9 @@ export class ProductsController {
         product,
         null,
         HttpStatus.CREATED
-      )
+      );
     } catch (error) {
-      return handleErrorResponse(res, error)
+      return handleErrorResponse(res, error);
     }
   }
 
@@ -64,8 +127,8 @@ export class ProductsController {
   @Get(':id')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
-      const purchase = await this.productsService.findOne(id);
-      return successResponse(res, 'Product retrieved successfully', purchase);
+      const product = await this.productsService.findOne(id);
+      return successResponse(res, 'Product retrieved successfully', product);
     } catch (error) {
       return handleErrorResponse(res, error);
     }
@@ -78,19 +141,22 @@ export class ProductsController {
     @Res() res: Response,
   ) {
     try {
-      const purchase = await this.productsService.update(
+      const product = await this.productsService.update(
         id,
         updateProductDto,
       );
-      return successResponse(res, 'Product updated successfully', purchase);
+      return successResponse(res, 'Product updated successfully', product);
     } catch (error) {
       return handleErrorResponse(res, error);
     }
   }
 
   @Patch(':id/status')
-  async updateStatus(@Param('id') id: string,
-    @Body() updateProductStatusDto: UpdateProductStatusDto, @Res() res: Response) {
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() updateProductStatusDto: UpdateProductStatusDto,
+    @Res() res: Response
+  ) {
     try {
       const product = await this.productsService.updateStatus(
         id,
