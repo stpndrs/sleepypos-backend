@@ -4,6 +4,7 @@ import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto, UpdateProductStatusDto } from './dto/update-product.dto.js';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import type { Response } from 'express';
+import { ProductCategories } from '../../generated/prisma/enums.js';
 
 @Controller('products')
 export class ProductsController {
@@ -33,6 +34,7 @@ export class ProductsController {
     @Query('page') page = '1',
     @Query('limit') limit = '10',
     @Query('search') search = '',
+    @Query('category') category: ProductCategories,
     @Query('status') status = '',
     @Res() res: Response,
   ) {
@@ -45,6 +47,7 @@ export class ProductsController {
         currentPage,
         perPage,
         search,
+        category,
         parsedStatus
       );
       return successResponse(
@@ -89,7 +92,7 @@ export class ProductsController {
   async updateStatus(@Param('id') id: string,
     @Body() updateProductStatusDto: UpdateProductStatusDto, @Res() res: Response) {
     try {
-      const product = await this.productsService.update(
+      const product = await this.productsService.updateStatus(
         id,
         updateProductStatusDto
       );
