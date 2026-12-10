@@ -14,10 +14,14 @@ COPY . .
 # Dummy URL so prisma generate can load the config during build; real value comes from compose at runtime.
 ARG DATABASE_URL=postgresql://sleepypos:sleepypos@db:5432/sleepypos?schema=public
 RUN DATABASE_URL=$DATABASE_URL npx prisma generate
+RUN npm run build
 
-RUN chown -R node:node /app
+# Prepare upload dirs; empty named volume will inherit this ownership on first mount.
+RUN mkdir -p /app/uploads/products /app/uploads/payments \
+  && chown -R node:node /app
+
 USER node
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && npm run start:dev"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main"]
