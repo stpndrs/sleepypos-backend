@@ -85,6 +85,65 @@ export class PurchasesService {
     };
   }
 
+  async findForExport(
+    search?: string,
+    startDate?: Date | string,
+    endDate?: Date | string,
+  ) {
+    const keyword = search?.trim();
+
+    return this.prisma.purchases.findMany({
+      where: {
+        ...(keyword
+          ? {
+              OR: [
+                {
+                  code: {
+                    contains: keyword,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  buyerName: {
+                    contains: keyword,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ],
+            }
+          : {}),
+        ...((startDate || endDate) && {
+          date: {
+            ...(startDate && { gte: new Date(startDate).toISOString() }),
+            ...(endDate && { lte: new Date(endDate).toISOString() }),
+          },
+        }),
+      },
+      select: {
+        id: true,
+        code: true,
+        buyerName: true,
+        totalPayyed: true,
+        paymentProof: true,
+        date: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
+        purchasingDetails: {
+          select: {
+            id: true,
+            price: true,
+            quantity: true,
+            units: true,
+            subtotal: true,
+            productImage: true,
+          },
+        },
+      },
+      orderBy: { date: 'desc' },
+    });
+  }
+
   async findOne(id: string): Promise<PurchaseEntity> {
     const purchase = await this.prisma.purchases.findUnique({
       where: { id },

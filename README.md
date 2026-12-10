@@ -73,7 +73,7 @@ $ docker compose logs -f app
 $ docker compose exec -T db psql -U sleepypos -d sleepypos < prisma/seed.sql
 ```
 
-The `app` container automatically runs `prisma generate`, `prisma migrate deploy`, and the development server. The API is available at http://localhost:3000 and PostgreSQL at localhost:5432.
+The `app` container builds the project, runs `prisma migrate deploy`, then starts the compiled server (`node dist/src/main`) with `NODE_ENV=production`. The API is published on `APP_PORT` (default `3000`); PostgreSQL is only reachable from the compose network, not from the host. Uploaded files are stored in the `uploads-data` volume, so they survive container re-creation.
 
 Common commands:
 
@@ -89,10 +89,12 @@ $ docker compose down -v                                 # remove containers and
 ```
 
 > `docker compose restart` does not reload `.env`. Use `docker compose up -d --force-recreate app` after changing it.
+>
+> `.env` values to set before deploying: `NODE_ENV=production`, `APP_PORT` (host port), `CORS_ORIGIN` (frontend origin(s), comma separated), strong `POSTGRES_PASSWORD`, and a long random `JWT_SECRET`. The compose file overrides `DATABASE_URL` and `PORT` inside the app container, so the database host is `db:5432` and the app always listens on `3000` internally.
 
 ## Run without Docker
 
-Requires Node.js 24+ and PostgreSQL 17. Make sure `DATABASE_URL` in `.env` points to your local database.
+Requires Node.js 24+ and PostgreSQL 17. Create the database first, then point `DATABASE_URL` in `.env` to your local database. Set `NODE_ENV=development` so error responses include stack traces; Docker always forces `production` for the `app` container.
 
 ```bash
 $ npm install
