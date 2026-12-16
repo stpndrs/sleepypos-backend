@@ -4,6 +4,8 @@ import { ProductCategories, Units } from "../../../generated/prisma/enums.js"
 export class CreateProductDto {
     id: string
 
+    @IsNotEmpty()
+    @IsString()
     code: string
 
     @IsNotEmpty()
