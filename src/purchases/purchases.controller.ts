@@ -11,24 +11,23 @@ import {
   Put,
   Query,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
 import { Roles } from '../guards/roles.decorator.js';
 import { RolesGuard } from '../guards/roles.guard.js';
-import {
-  ExportField,
-  exportFile,
-  ExportFormat,
-} from '../utils/export-xlsx.js';
-import {
-  handleErrorResponse,
-  successResponse,
-} from '../utils/response.js';
+import { ExportField, exportFile, ExportFormat } from '../utils/export-xlsx.js';
+import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { CreatePurchaseDto } from './dto/create-purchase.dto.js';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto.js';
 import { PurchasesService } from './purchases.service.js';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import * as fs from 'fs';
 
 export interface PurchaseExportItem {
   id: string;
@@ -63,6 +62,71 @@ function formatDate(value: Date | null): string {
 @Roles('kasir')
 export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
+
+  @Post('upload-proof')
+  @UseInterceptors(
+    FileInterceptor('paymentProof', {
+      storage: diskStorage({
+        destination: (req, file, callback) => {
+          const uploadPath = './uploads/payments/purchases';
+          if (!fs.existsSync(uploadPath)) {
+            fs.mkdirSync(uploadPath, { recursive: true });
+          }
+          callback(null, uploadPath);
+        },
+        filename: (req, file, callback) => {
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `proof-${uniqueSuffix}${ext}`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException(
+              'Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!',
+            ),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+      limits: {
+        fileSize: 2 * 1024 * 1024,
+      },
+    }),
+  )
+  uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File bukti pembayaran wajib diunggah!');
+    }
+
+    return {
+      message: 'Bukti pembayaran berhasil diunggah',
+      data: {
+        filename: file.filename,
+        path: `/uploads/payments/purchases/${file.filename}`,
+      },
+    };
+  }
+
+  @Delete('remove-proof')
+  async removePaymentProof(
+    @Query('id') id?: string,
+    @Query('filename') filename?: string,
+    @Res() res?: Response,
+  ) {
+    try {
+      const result = await this.purchasesService.removeProofPayment({
+        id,
+        filename,
+      });
+      return successResponse(res!, 'Bukti pembayaran berhasil dihapus', result);
+    } catch (error) {
+      return handleErrorResponse(res!, error);
+    }
+  }
 
   @Post()
   async create(

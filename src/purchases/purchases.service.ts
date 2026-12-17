@@ -7,10 +7,89 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePurchaseDto } from './dto/create-purchase.dto.js';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto.js';
 import { PurchaseEntity } from './entities/purchase.entity.js';
+import { basename, join } from 'path';
+import * as fs from 'fs';
 
 @Injectable()
 export class PurchasesService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
+
+  async updateProofPayment(id: string, filePath: string) {
+    const existingPurchase = await this.prisma.purchases.findUnique({
+      where: { id },
+    });
+
+    if (!existingPurchase) {
+      throw new NotFoundException(`Pembelian dengan ID ${id} tidak ditemukan`);
+    }
+
+    if (existingPurchase.paymentProof) {
+      const oldFilePath = join(
+        process.cwd(),
+        existingPurchase.paymentProof.replace(/^\/+/, ''),
+      );
+      if (fs.existsSync(oldFilePath)) {
+        fs.unlinkSync(oldFilePath);
+      }
+    }
+
+    return await this.prisma.purchases.update({
+      where: { id },
+      data: {
+        paymentProof: filePath,
+      },
+    });
+  }
+
+  async removeProofPayment(params: { id?: string; filename?: string }) {
+    const { id, filename } = params;
+
+    if (!id && !filename) {
+      throw new BadRequestException('Parameter id atau filename wajib diisi');
+    }
+
+    let targetFilePath: string | null = null;
+    let updatedPurchase = null;
+
+    if (id) {
+      const purchase = await this.prisma.purchases.findUnique({
+        where: { id },
+      });
+
+      if (!purchase) {
+        throw new NotFoundException(`Pembelian dengan ID ${id} tidak ditemukan`);
+      }
+
+      if (purchase.paymentProof) {
+        const relativePath = purchase.paymentProof.replace(/^\/+/, '');
+        targetFilePath = join(process.cwd(), relativePath);
+      }
+
+      updatedPurchase = await this.prisma.purchases.update({
+        where: { id },
+        data: {
+          paymentProof: null,
+        },
+      });
+    }
+
+    if (!targetFilePath && filename) {
+      const safeFilename = basename(filename);
+      targetFilePath = join(
+        process.cwd(),
+        'uploads',
+        'payments',
+        'purchases',
+        safeFilename,
+      );
+    }
+
+    if (targetFilePath && fs.existsSync(targetFilePath)) {
+      fs.unlinkSync(targetFilePath);
+    }
+
+    return updatedPurchase;
+  }
 
   async create(dto: CreatePurchaseDto): Promise<PurchaseEntity> {
     return this.prisma.purchases.create({
@@ -38,11 +117,11 @@ export class PurchasesService {
     const keyword = search?.trim();
     const where = keyword
       ? {
-        OR: [
-          { code: { contains: keyword, mode: 'insensitive' as const } },
-          { buyerName: { contains: keyword, mode: 'insensitive' as const } },
-        ],
-      }
+          OR: [
+            { code: { contains: keyword, mode: 'insensitive' as const } },
+            { buyerName: { contains: keyword, mode: 'insensitive' as const } },
+          ],
+        }
       : undefined;
 
     const [items, total] = await this.prisma.$transaction([
