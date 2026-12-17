@@ -91,6 +91,29 @@ export class PurchasesService {
     return updatedPurchase;
   }
 
+  async removeProductImage(filename: string) {
+    if (!filename) {
+      throw new BadRequestException('Parameter filename wajib diisi');
+    }
+
+    const safeFilename = basename(filename);
+    const filePath = join(
+      process.cwd(),
+      'uploads',
+      'products',
+      'purchases',
+      safeFilename,
+    );
+
+    if (!fs.existsSync(filePath)) {
+      throw new NotFoundException(`Gambar ${safeFilename} tidak ditemukan`);
+    }
+
+    fs.unlinkSync(filePath);
+
+    return { filename: safeFilename };
+  }
+
   async create(dto: CreatePurchaseDto): Promise<PurchaseEntity> {
     return this.prisma.purchases.create({
       data: {

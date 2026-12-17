@@ -111,6 +111,19 @@ export class PurchasesController {
     };
   }
 
+  @Delete('remove-product-image')
+  async removeProductImage(
+    @Query('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    try {
+      const result = await this.purchasesService.removeProductImage(filename);
+      return successResponse(res, 'Gambar produk berhasil dihapus', result);
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
   @Delete('remove-proof')
   async removePaymentProof(
     @Query('id') id?: string,
@@ -126,6 +139,54 @@ export class PurchasesController {
     } catch (error) {
       return handleErrorResponse(res!, error);
     }
+  }
+
+  @Post('upload-product-image')
+  @UseInterceptors(
+    FileInterceptor('productImage', {
+      storage: diskStorage({
+        destination: (req, file, callback) => {
+          const uploadPath = './uploads/products/purchases';
+          if (!fs.existsSync(uploadPath)) {
+            fs.mkdirSync(uploadPath, { recursive: true });
+          }
+          callback(null, uploadPath);
+        },
+        filename: (req, file, callback) => {
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `product-${uniqueSuffix}${ext}`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException(
+              'Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!',
+            ),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+      limits: {
+        fileSize: 2 * 1024 * 1024,
+      },
+    }),
+  )
+  uploadProductImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File gambar produk wajib diunggah!');
+    }
+
+    return {
+      message: 'Gambar produk berhasil diunggah',
+      data: {
+        filename: file.filename,
+        path: `/uploads/products/purchases/${file.filename}`,
+      },
+    };
   }
 
   @Post()
