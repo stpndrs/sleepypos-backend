@@ -147,6 +147,20 @@ export class PurchasesController {
     }
   }
 
+  @Get('transaction-code')
+  async findTransactionCode(@Res() res: Response) {
+    try {
+      const item = await this.purchasesService.findLastOne();
+      return successResponse(
+        res,
+        'Purchase transaction code retrieved successfully',
+        item,
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
   @Get()
   async findAll(
     @Query('page') page = '1',

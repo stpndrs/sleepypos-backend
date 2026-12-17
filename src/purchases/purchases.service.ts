@@ -259,6 +259,35 @@ export class PurchasesService {
     return purchase;
   }
 
+  async findLastOne() {
+		const lastPurchase = await this.prisma.purchases.findFirst({
+			orderBy: {
+				createdAt: 'desc',
+			},
+			select: {
+				code: true,
+			},
+		});
+
+		const prefix = 'PR-';
+		let nextNumber = 1;
+
+		if (lastPurchase && lastPurchase.code) {
+			const numericPart = lastPurchase.code.replace(/\D/g, '');
+			if (numericPart) {
+				nextNumber = parseInt(numericPart, 10) + 1;
+			}
+		}
+
+		const formattedNumber = String(nextNumber).padStart(3, '0');
+		const nextCode = `${prefix}${formattedNumber}`;
+
+		return {
+			lastCode: lastPurchase?.code || null,
+			nextCode,
+		};
+	}
+
   async update(id: string, dto: UpdatePurchaseDto): Promise<PurchaseEntity> {
     await this.findOne(id);
 
