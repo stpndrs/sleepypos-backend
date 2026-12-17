@@ -98,7 +98,14 @@ export class ProductsService {
           category: true,
           images: true,
           notes: true,
-          isActive: true
+          isActive: true,
+          inventories: {
+            select: {
+              stock: true,
+              currentStock: true
+            },
+            orderBy: { createdAt: "desc" }
+          }
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -125,7 +132,14 @@ export class ProductsService {
         category: true,
         images: true,
         notes: true,
-        isActive: true
+        isActive: true,
+        inventories: {
+          select: {
+            stock: true,
+            currentStock: true
+          },
+          orderBy: { createdAt: "desc" }
+        }
       },
     })
 

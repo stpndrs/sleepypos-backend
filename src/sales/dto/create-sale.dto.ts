@@ -47,7 +47,7 @@ export class CreateSaleDto {
     paymentMethod: SalePaymentMethod
 
     @IsOptional()
-    @IsString()
+    @IsInt()
     discount: number | null
 
     @IsOptional()

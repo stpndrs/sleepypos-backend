@@ -10,6 +10,10 @@ import {
 	HttpStatus,
 	Query,
 	Put,
+	UploadedFile,
+	BadRequestException,
+	UseInterceptors,
+	NotFoundException,
 } from '@nestjs/common';
 import { SalesService } from './sales.service.js';
 import { CreateSaleDto } from './dto/create-sale.dto.js';
@@ -18,6 +22,10 @@ import { handleErrorResponse, successResponse } from '../utils/response.js';
 import type { Response } from 'express';
 import * as ExcelJS from 'exceljs';
 import { ExportField, exportFile, ExportFormat } from '../utils/export-xlsx.js';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname, join } from 'path';
+import * as fs from 'fs';
 
 export interface SalesItem {
 	id: string;
@@ -44,6 +52,66 @@ export interface SalesItem {
 export class SalesController {
 	constructor(private readonly salesService: SalesService) { }
 
+	@Post('upload-proof')
+	@UseInterceptors(
+		FileInterceptor('paymentProof', {
+			storage: diskStorage({
+				destination: './uploads/payments',
+				filename: (req, file, callback) => {
+					const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+					const ext = extname(file.originalname);
+					callback(null, `proof-${uniqueSuffix}${ext}`);
+				},
+			}),
+			fileFilter: (req, file, callback) => {
+				if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+					return callback(
+						new BadRequestException('Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!'),
+						false,
+					);
+				}
+				callback(null, true);
+			},
+			limits: {
+				fileSize: 2 * 1024 * 1024,
+			},
+		}),
+	)
+	uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
+		if (!file) {
+			throw new BadRequestException('File bukti pembayaran wajib diunggah!');
+		}
+
+		return {
+			message: 'Bukti pembayaran berhasil diunggah',
+			data: {
+				filename: file.filename,
+				path: `/uploads/payments/${file.filename}`,
+			},
+		};
+	}
+
+	@Get(':id/proof')
+	async getPaymentProof(@Param('id') id: string, @Res() res: Response) {
+		try {
+			const result = await this.salesService.findOne(id);
+			const sale = (result as any)?.items ?? result;
+
+			if (!sale || !sale.proofPayment) {
+				throw new NotFoundException('Bukti pembayaran tidak ditemukan');
+			}
+
+			const fullPath = join(process.cwd(), sale.proofPayment);
+			if (!fs.existsSync(fullPath)) {
+				throw new NotFoundException('File gambar tidak ditemukan di server');
+			}
+
+			return res.sendFile(fullPath);
+		} catch (error) {
+			return handleErrorResponse(res, error);
+		}
+	}
+
 	@Post()
 	async create(@Body() createSaleDto: CreateSaleDto, @Res() res: Response) {
 		// flow status :
@@ -60,6 +128,16 @@ export class SalesController {
 				null,
 				HttpStatus.CREATED,
 			);
+		} catch (error) {
+			return handleErrorResponse(res, error);
+		}
+	}
+
+	@Get('transaction-code')
+	async findTransactionCode(@Res() res: Response) {
+		try {
+			const item = await this.salesService.findLastOne()
+			return successResponse(res, 'Sales retrieved successfully', item);
 		} catch (error) {
 			return handleErrorResponse(res, error);
 		}
