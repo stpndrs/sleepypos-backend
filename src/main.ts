@@ -24,7 +24,10 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: ['http://localhost:5173', 'https://sleepypos.netlify.app'],
+    origin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
     credentials: true,
   });
 
