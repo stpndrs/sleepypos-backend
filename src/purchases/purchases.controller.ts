@@ -11,8 +11,12 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { RolesGuard } from '../guards/roles.guard.js';
 import {
   ExportField,
   exportFile,
@@ -55,6 +59,8 @@ function formatDate(value: Date | null): string {
 }
 
 @Controller('purchases')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('kasir')
 export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
