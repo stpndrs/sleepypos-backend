@@ -1,21 +1,24 @@
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString } from "class-validator"
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString } from "class-validator"
 import { ProductCategories, Units } from "../../../generated/prisma/enums.js"
 
 export class CreateProductDto {
     id: string
 
-    @IsString()
     code: string
 
+    @IsNotEmpty()
     @IsString()
     name: string
 
+    @IsNotEmpty()
     @IsInt()
     price: number
 
+    @IsNotEmpty()
     @IsEnum(Units)
     unit: Units
 
+    @IsNotEmpty()
     @IsEnum(ProductCategories)
     category: ProductCategories
 
@@ -27,6 +30,5 @@ export class CreateProductDto {
     @IsOptional()
     notes: string | null
 
-    @IsBoolean()
     isActive: boolean
 }

@@ -1,24 +1,103 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto.js';
-import { UpdateProductDto } from './dto/update-product.dto.js';
+import { UpdateProductDto, UpdateProductStatusDto } from './dto/update-product.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Prisma } from '../../generated/prisma/browser.js';
+import { Prisma, ProductCategories } from '../../generated/prisma/browser.js';
+import { basename, join } from 'path';
+import { existsSync, unlinkSync } from 'fs';
 
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) { }
 
+  async generateCode(category: ProductCategories): Promise<string> {
+    const prefixMap: Record<ProductCategories, string> = {
+      makanan: 'F',
+      minuman: 'D',
+      paket: 'P',
+    };
+
+    const prefix = prefixMap[category];
+
+    const lastProduct = await this.prisma.products.findFirst({
+      where: {
+        code: {
+          startsWith: prefix,
+        },
+      },
+      orderBy: {
+        code: 'desc',
+      },
+      select: {
+        code: true,
+      },
+    });
+
+    if (!lastProduct || !lastProduct.code) {
+      return `${prefix}001`;
+    }
+
+    const lastNumber = parseInt(lastProduct.code.slice(1), 10);
+    const nextNumber = lastNumber + 1;
+
+    const formattedNumber = String(nextNumber).padStart(3, '0');
+
+    return `${prefix}${formattedNumber}`;
+  }
+
+  async removeProductImage(params: { id: string, filename: string }) {
+    const { id, filename } = params;
+
+    if (!id && !filename) {
+      throw new BadRequestException('Parameter id atau filename wajib diisi');
+    }
+
+    let targetFilePath: string | null = null;
+    let updatedProduct = null;
+
+    if (id) {
+      const product = await this.prisma.products.findUnique({
+        where: { id },
+      });
+
+      if (!product) {
+        throw new NotFoundException('Produk tidak ditemukan');
+      }
+
+      if (product.images) {
+        const relativePath = product.images.replace(/^\/+/, '');
+        targetFilePath = join(process.cwd(), relativePath);
+      }
+
+      updatedProduct = await this.prisma.products.update({
+        where: { id },
+        data: { images: null },
+      });
+    }
+
+    if (!targetFilePath && filename) {
+      const safeFilename = basename(filename);
+      targetFilePath = join(process.cwd(), 'uploads', 'products', safeFilename);
+    }
+
+    if (targetFilePath && existsSync(targetFilePath)) {
+      await unlinkSync(targetFilePath);
+    }
+
+    return updatedProduct;
+  }
+
   async create(createProductDto: CreateProductDto) {
     return await this.prisma.products.create({
       data: {
-        code: createProductDto.code,
+        code: await this.generateCode(createProductDto.category),
         name: createProductDto.name,
         price: createProductDto.price,
         unit: createProductDto.unit,
         category: createProductDto.category,
         images: createProductDto.images,
         notes: createProductDto.notes,
-        isActive: createProductDto.isActive,
+        isActive: true,
       }
     })
   }
@@ -27,6 +106,7 @@ export class ProductsService {
     page = 1,
     limit = 10,
     search?: string,
+    category?: ProductCategories,
     status?: boolean
   ) {
     const keyword = search?.trim()
@@ -39,6 +119,10 @@ export class ProductsService {
 
     if (status != undefined) {
       whereOr.push({ isActive: status })
+    }
+
+    if (category) {
+      whereOr.push({ category: category })
     }
     console.log(status, whereOr)
 
@@ -58,7 +142,14 @@ export class ProductsService {
           category: true,
           images: true,
           notes: true,
-          isActive: true
+          isActive: true,
+          inventories: {
+            select: {
+              stock: true,
+              currentStock: true
+            },
+            orderBy: { createdAt: "desc" }
+          }
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -85,7 +176,14 @@ export class ProductsService {
         category: true,
         images: true,
         notes: true,
-        isActive: true
+        isActive: true,
+        inventories: {
+          select: {
+            stock: true,
+            currentStock: true
+          },
+          orderBy: { createdAt: "desc" }
+        }
       },
     })
 
@@ -103,14 +201,23 @@ export class ProductsService {
     return await this.prisma.products.update({
       where: { id },
       data: {
-        code: updateProductDto.code,
         name: updateProductDto.name,
         price: updateProductDto.price,
         unit: updateProductDto.unit,
         category: updateProductDto.category,
         images: updateProductDto.images,
         notes: updateProductDto.notes,
-        isActive: updateProductDto.isActive,
+      }
+    })
+  }
+  async updateStatus(id: string, updateProductStatusDto: UpdateProductStatusDto) {
+    const product = await this.prisma.products.findUnique({ where: { id } })
+    if (!product) { throw new NotFoundException(`Product with id ${id} not found`) }
+
+    return await this.prisma.products.update({
+      where: { id },
+      data: {
+        isActive: updateProductStatusDto.isActive,
       }
     })
   }
