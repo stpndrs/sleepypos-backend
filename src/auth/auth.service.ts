@@ -47,6 +47,6 @@ export class AuthService {
       role: user.role,
     });
 
-    return { accessToken };
+    return { accessToken, user: { name: user?.name, role: user?.role } };
   }
 }
