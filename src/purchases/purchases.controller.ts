@@ -38,6 +38,7 @@ export interface PurchaseExportItem {
   paymentProof: string;
   notes: string;
   detailId: string;
+  description: string;
   price: number;
   quantity: number;
   units: string;
@@ -59,11 +60,11 @@ function formatDate(value: Date | null): string {
 
 @Controller('purchases')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('kasir')
 export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
   @Post('upload-proof')
+  @Roles('kasir')
   @UseInterceptors(
     FileInterceptor('paymentProof', {
       storage: diskStorage({
@@ -112,6 +113,7 @@ export class PurchasesController {
   }
 
   @Delete('remove-product-image')
+  @Roles('kasir')
   async removeProductImage(
     @Query('filename') filename: string,
     @Res() res: Response,
@@ -124,6 +126,7 @@ export class PurchasesController {
     }
   }
 
+  @Roles('kasir')
   @Delete('remove-proof')
   async removePaymentProof(
     @Query('id') id?: string,
@@ -142,6 +145,7 @@ export class PurchasesController {
   }
 
   @Post('upload-product-image')
+  @Roles('kasir')
   @UseInterceptors(
     FileInterceptor('productImage', {
       storage: diskStorage({
@@ -190,6 +194,7 @@ export class PurchasesController {
   }
 
   @Post()
+  @Roles('kasir')
   async create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Res() res: Response,
@@ -209,6 +214,7 @@ export class PurchasesController {
   }
 
   @Get('transaction-code')
+  @Roles('kasir')
   async findTransactionCode(@Res() res: Response) {
     try {
       const item = await this.purchasesService.findLastOne();
@@ -223,6 +229,7 @@ export class PurchasesController {
   }
 
   @Get()
+  @Roles('kasir', 'owner')
   async findAll(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
@@ -249,6 +256,7 @@ export class PurchasesController {
   }
 
   @Get('export')
+  @Roles('kasir')
   async export(
     @Res() res: Response,
     @Query('search') search?: string,
@@ -299,6 +307,7 @@ export class PurchasesController {
         { header: 'BUKTI BAYAR', key: 'paymentProof', width: 25 },
         { header: 'CATATAN', key: 'notes', width: 30 },
         { header: 'ID DETAIL', key: 'detailId', width: 40 },
+        { header: 'DESKRIPSI', key: 'description', width: 30 },
         { header: 'HARGA SATUAN', key: 'price', width: 20 },
         { header: 'QTY', key: 'quantity', width: 15 },
         { header: 'SATUAN', key: 'units', width: 15 },
@@ -325,6 +334,7 @@ export class PurchasesController {
             {
               ...baseSale,
               detailId: '-',
+              description: '-',
               price: 0,
               quantity: 0,
               units: '-',
@@ -337,6 +347,7 @@ export class PurchasesController {
         return purchase.purchasingDetails.map((detail) => ({
           ...baseSale,
           detailId: detail.id,
+          description: detail.description ?? '-',
           price: Number(detail.price ?? 0),
           quantity: Number(detail.quantity ?? 0),
           units: detail.units ?? '-',
@@ -360,6 +371,7 @@ export class PurchasesController {
   }
 
   @Get(':id')
+  @Roles('kasir')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
       const purchase = await this.purchasesService.findOne(id);
@@ -370,6 +382,7 @@ export class PurchasesController {
   }
 
   @Put(':id')
+  @Roles('kasir')
   async update(
     @Param('id') id: string,
     @Body() updatePurchaseDto: UpdatePurchaseDto,
@@ -387,6 +400,7 @@ export class PurchasesController {
   }
 
   @Delete(':id')
+  @Roles('kasir')
   async remove(@Param('id') id: string, @Res() res: Response) {
     try {
       const removed = await this.purchasesService.remove(id);

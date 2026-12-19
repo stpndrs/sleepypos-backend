@@ -175,6 +175,7 @@ model PurchasingDetails {
   id           String    @id @default(uuid())
   purchasing   Purchases @relation(fields: [purchasingId], references: [id])
   purchasingId String    @map("purchasing_id")
+  description  String    @default("") @map("description")
   price        Int
   quantity     Int
   units        Units
