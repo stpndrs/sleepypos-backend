@@ -60,18 +60,21 @@ export class ProductsController {
       },
     }),
   )
-  uploadProductImage(@UploadedFile() file: Express.Multer.File) {
+  uploadProductImage(@UploadedFile() file: Express.Multer.File, @Res() res: Response,) {
     if (!file) {
       throw new BadRequestException('File gambar produk wajib diunggah!');
     }
 
-    return {
-      message: 'Gambar produk berhasil diunggah',
-      data: {
+    return successResponse(
+      res,
+      'Image stored successfully',
+      {
         filename: file.filename,
         path: `/uploads/products/${file.filename}`,
       },
-    };
+      null,
+      HttpStatus.CREATED
+    );
   }
 
   @Delete('remove-image')
@@ -83,10 +86,13 @@ export class ProductsController {
     try {
       const result = await this.productsService.removeProductImage({ id, filename });
 
-      return res.status(HttpStatus.OK).json({
-        message: 'Gambar produk berhasil dihapus',
-        data: result,
-      });
+      return successResponse(
+        res,
+        'Image deleted successfully',
+        result,
+        null,
+        HttpStatus.CREATED
+      );
     } catch (error) {
       return handleErrorResponse(res, error);
     }
