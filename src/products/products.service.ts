@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto, UpdateProductStatusDto } from './dto/update-product.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma, ProductCategories } from '../../generated/prisma/browser.js';
+import { basename, join } from 'path';
+import { existsSync, unlinkSync } from 'fs';
 
 @Injectable()
 export class ProductsService {
@@ -41,6 +43,48 @@ export class ProductsService {
     const formattedNumber = String(nextNumber).padStart(3, '0');
 
     return `${prefix}${formattedNumber}`;
+  }
+
+  async removeProductImage(params: { id: string, filename: string }) {
+    const { id, filename } = params;
+
+    if (!id && !filename) {
+      throw new BadRequestException('Parameter id atau filename wajib diisi');
+    }
+
+    let targetFilePath: string | null = null;
+    let updatedProduct = null;
+
+    if (id) {
+      const product = await this.prisma.products.findUnique({
+        where: { id },
+      });
+
+      if (!product) {
+        throw new NotFoundException('Produk tidak ditemukan');
+      }
+
+      if (product.images) {
+        const relativePath = product.images.replace(/^\/+/, '');
+        targetFilePath = join(process.cwd(), relativePath);
+      }
+
+      updatedProduct = await this.prisma.products.update({
+        where: { id },
+        data: { images: null },
+      });
+    }
+
+    if (!targetFilePath && filename) {
+      const safeFilename = basename(filename);
+      targetFilePath = join(process.cwd(), 'uploads', 'products', safeFilename);
+    }
+
+    if (targetFilePath && existsSync(targetFilePath)) {
+      await unlinkSync(targetFilePath);
+    }
+
+    return updatedProduct;
   }
 
   async create(createProductDto: CreateProductDto) {

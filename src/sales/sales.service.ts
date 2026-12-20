@@ -9,7 +9,7 @@ import { UpdateSaleDto } from './dto/update-sale.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SaleStatus } from '../../generated/prisma/enums.js';
 import { Prisma } from '../../generated/prisma/browser.js';
-import { join } from 'path';
+import { basename, join } from 'path';
 import * as fs from 'fs';
 
 @Injectable()
@@ -40,6 +40,50 @@ export class SalesService {
 				proofPayment: filePath,
 			},
 		});
+	}
+
+	async removeProofPayment(params: { id?: string; filename?: string }) {
+		const { id, filename } = params;
+
+		if (!id && !filename) {
+			throw new BadRequestException('Parameter id atau filename wajib diisi');
+		}
+
+		let targetFilePath: string | null = null;
+		let updatedSale = null;
+
+		if (id) {
+			const sale = await this.prisma.sales.findUnique({
+				where: { id },
+			});
+
+			if (!sale) {
+				throw new NotFoundException(`Transaksi dengan ID ${id} tidak ditemukan`);
+			}
+
+			if (sale.proofPayment) {
+				const relativePath = sale.proofPayment.replace(/^\/+/, '');
+				targetFilePath = join(process.cwd(), relativePath);
+			}
+
+			updatedSale = await this.prisma.sales.update({
+				where: { id },
+				data: {
+					proofPayment: null,
+				},
+			});
+		}
+
+		if (!targetFilePath && filename) {
+			const safeFilename = basename(filename);
+			targetFilePath = join(process.cwd(), 'uploads', 'payments', safeFilename);
+		}
+
+		if (targetFilePath && fs.existsSync(targetFilePath)) {
+			fs.unlinkSync(targetFilePath);
+		}
+
+		return updatedSale;
 	}
 
 	async create(dto: CreateSaleDto) {

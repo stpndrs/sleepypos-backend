@@ -7,10 +7,112 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePurchaseDto } from './dto/create-purchase.dto.js';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto.js';
 import { PurchaseEntity } from './entities/purchase.entity.js';
+import { basename, join } from 'path';
+import * as fs from 'fs';
 
 @Injectable()
 export class PurchasesService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
+
+  async updateProofPayment(id: string, filePath: string) {
+    const existingPurchase = await this.prisma.purchases.findUnique({
+      where: { id },
+    });
+
+    if (!existingPurchase) {
+      throw new NotFoundException(`Pembelian dengan ID ${id} tidak ditemukan`);
+    }
+
+    if (existingPurchase.paymentProof) {
+      const oldFilePath = join(
+        process.cwd(),
+        existingPurchase.paymentProof.replace(/^\/+/, ''),
+      );
+      if (fs.existsSync(oldFilePath)) {
+        fs.unlinkSync(oldFilePath);
+      }
+    }
+
+    return await this.prisma.purchases.update({
+      where: { id },
+      data: {
+        paymentProof: filePath,
+      },
+    });
+  }
+
+  async removeProofPayment(params: { id?: string; filename?: string }) {
+    const { id, filename } = params;
+
+    if (!id && !filename) {
+      throw new BadRequestException('Parameter id atau filename wajib diisi');
+    }
+
+    let targetFilePath: string | null = null;
+    let updatedPurchase = null;
+
+    if (id) {
+      const purchase = await this.prisma.purchases.findUnique({
+        where: { id },
+      });
+
+      if (!purchase) {
+        throw new NotFoundException(`Pembelian dengan ID ${id} tidak ditemukan`);
+      }
+
+      if (purchase.paymentProof) {
+        const relativePath = purchase.paymentProof.replace(/^\/+/, '');
+        targetFilePath = join(process.cwd(), relativePath);
+      }
+
+      updatedPurchase = await this.prisma.purchases.update({
+        where: { id },
+        data: {
+          paymentProof: null,
+        },
+      });
+    }
+
+    if (!targetFilePath && filename) {
+      const safeFilename = basename(filename);
+      targetFilePath = join(
+        process.cwd(),
+        'uploads',
+        'payments',
+        'purchases',
+        safeFilename,
+      );
+    }
+
+    if (targetFilePath && fs.existsSync(targetFilePath)) {
+      fs.unlinkSync(targetFilePath);
+    }
+
+    return updatedPurchase;
+  }
+
+  async removeProductImage(filename: string) {
+    if (!filename) {
+      throw new BadRequestException('Parameter filename wajib diisi');
+    }
+
+    const safeFilename = basename(filename);
+    const filePath = join(
+      process.cwd(),
+      'uploads',
+      'products',
+      'purchases',
+      safeFilename,
+    );
+
+    if (!fs.existsSync(filePath)) {
+      throw new NotFoundException(`Gambar ${safeFilename} tidak ditemukan`);
+    }
+
+    fs.unlinkSync(filePath);
+
+    return { filename: safeFilename };
+  }
 
   async create(dto: CreatePurchaseDto): Promise<PurchaseEntity> {
     return this.prisma.purchases.create({
@@ -38,11 +140,11 @@ export class PurchasesService {
     const keyword = search?.trim();
     const where = keyword
       ? {
-        OR: [
-          { code: { contains: keyword, mode: 'insensitive' as const } },
-          { buyerName: { contains: keyword, mode: 'insensitive' as const } },
-        ],
-      }
+          OR: [
+            { code: { contains: keyword, mode: 'insensitive' as const } },
+            { buyerName: { contains: keyword, mode: 'insensitive' as const } },
+          ],
+        }
       : undefined;
 
     const [items, total] = await this.prisma.$transaction([
@@ -85,6 +187,65 @@ export class PurchasesService {
     };
   }
 
+  async findForExport(
+    search?: string,
+    startDate?: Date | string,
+    endDate?: Date | string,
+  ) {
+    const keyword = search?.trim();
+
+    return this.prisma.purchases.findMany({
+      where: {
+        ...(keyword
+          ? {
+              OR: [
+                {
+                  code: {
+                    contains: keyword,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  buyerName: {
+                    contains: keyword,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ],
+            }
+          : {}),
+        ...((startDate || endDate) && {
+          date: {
+            ...(startDate && { gte: new Date(startDate).toISOString() }),
+            ...(endDate && { lte: new Date(endDate).toISOString() }),
+          },
+        }),
+      },
+      select: {
+        id: true,
+        code: true,
+        buyerName: true,
+        totalPayyed: true,
+        paymentProof: true,
+        date: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
+        purchasingDetails: {
+          select: {
+            id: true,
+            price: true,
+            quantity: true,
+            units: true,
+            subtotal: true,
+            productImage: true,
+          },
+        },
+      },
+      orderBy: { date: 'desc' },
+    });
+  }
+
   async findOne(id: string): Promise<PurchaseEntity> {
     const purchase = await this.prisma.purchases.findUnique({
       where: { id },
@@ -120,6 +281,35 @@ export class PurchasesService {
 
     return purchase;
   }
+
+  async findLastOne() {
+		const lastPurchase = await this.prisma.purchases.findFirst({
+			orderBy: {
+				createdAt: 'desc',
+			},
+			select: {
+				code: true,
+			},
+		});
+
+		const prefix = 'PR-';
+		let nextNumber = 1;
+
+		if (lastPurchase && lastPurchase.code) {
+			const numericPart = lastPurchase.code.replace(/\D/g, '');
+			if (numericPart) {
+				nextNumber = parseInt(numericPart, 10) + 1;
+			}
+		}
+
+		const formattedNumber = String(nextNumber).padStart(3, '0');
+		const nextCode = `${prefix}${formattedNumber}`;
+
+		return {
+			lastCode: lastPurchase?.code || null,
+			nextCode,
+		};
+	}
 
   async update(id: string, dto: UpdatePurchaseDto): Promise<PurchaseEntity> {
     await this.findOne(id);

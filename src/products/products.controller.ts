@@ -12,6 +12,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Delete,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -59,18 +60,42 @@ export class ProductsController {
       },
     }),
   )
-  uploadProductImage(@UploadedFile() file: Express.Multer.File) {
+  uploadProductImage(@UploadedFile() file: Express.Multer.File, @Res() res: Response,) {
     if (!file) {
       throw new BadRequestException('File gambar produk wajib diunggah!');
     }
 
-    return {
-      message: 'Gambar produk berhasil diunggah',
-      data: {
+    return successResponse(
+      res,
+      'Image stored successfully',
+      {
         filename: file.filename,
         path: `/uploads/products/${file.filename}`,
       },
-    };
+      null,
+      HttpStatus.CREATED
+    );
+  }
+
+  @Delete('remove-image')
+  async removeProductImage(
+    @Query('id') id = '',
+    @Query('filename') filename = '',
+    @Res() res: Response,
+  ) {
+    try {
+      const result = await this.productsService.removeProductImage({ id, filename });
+
+      return successResponse(
+        res,
+        'Image deleted successfully',
+        result,
+        null,
+        HttpStatus.CREATED
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
   }
 
   @Post()

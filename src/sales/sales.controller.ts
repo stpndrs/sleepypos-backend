@@ -56,7 +56,13 @@ export class SalesController {
 	@UseInterceptors(
 		FileInterceptor('paymentProof', {
 			storage: diskStorage({
-				destination: './uploads/payments',
+				destination: (req, file, callback) => {
+					const uploadPath = './uploads/payments';
+					if (!fs.existsSync(uploadPath)) {
+						fs.mkdirSync(uploadPath, { recursive: true });
+					}
+					callback(null, uploadPath);
+				},
 				filename: (req, file, callback) => {
 					const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
 					const ext = extname(file.originalname);
@@ -91,6 +97,23 @@ export class SalesController {
 		};
 	}
 
+	@Delete('remove-proof')
+	async removePaymentProof(
+		@Query('id') id?: string,
+		@Query('filename') filename?: string,
+		@Res() res?: Response,
+	) {
+		try {
+			const result = await this.salesService.removeProofPayment({ id, filename });
+			return successResponse(
+				res!,
+				'Bukti pembayaran berhasil dihapus',
+				result,
+			);
+		} catch (error) {
+			return handleErrorResponse(res!, error);
+		}
+	}
 	@Get(':id/proof')
 	async getPaymentProof(@Param('id') id: string, @Res() res: Response) {
 		try {
