@@ -11,6 +11,16 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
 @Module({
+  imports: [
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    PurchasesModule,
+    InventoriesModule,
+    SalesModule,
+    ProductsModule,
+    DashboardModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
