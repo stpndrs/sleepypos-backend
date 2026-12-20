@@ -371,7 +371,7 @@ export class PurchasesController {
   }
 
   @Get(':id')
-  @Roles('kasir')
+  @Roles('kasir', 'owner')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
       const purchase = await this.purchasesService.findOne(id);
