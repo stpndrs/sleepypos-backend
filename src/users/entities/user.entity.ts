@@ -5,6 +5,7 @@ export class User {
   name: string;
   username: string;
   email: string;
+  phoneNumber: string | null;
   role: userRoles;
   isActive: boolean;
   createdAt: Date;

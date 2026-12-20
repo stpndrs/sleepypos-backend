@@ -20,15 +20,16 @@ enum userRoles {
 model Users {
   id String @id @default(uuid())
 
-  name      String
-  username  String    @unique
-  email     String    @unique
-  password  String
-  role      userRoles
-  isActive  Boolean   @map("is_active")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  sales     Sales[]
+  name        String
+  username    String    @unique
+  email       String    @unique
+  password    String
+  phoneNumber String?   @map("phone_number")
+  role        userRoles
+  isActive    Boolean   @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  sales       Sales[]
 
   @@map("users")
 }
