@@ -7,9 +7,10 @@ import { InventoriesModule } from './inventories/inventories.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
-
+import { LandingpageModule } from './landingpage/landingpage.module.js';
+import { LlmModule } from './llm/llm.module.js';
 @Module({
-  imports: [PrismaModule, PurchasesModule, InventoriesModule, SalesModule, ProductsModule, DashboardModule],
+  imports: [PrismaModule, PurchasesModule, InventoriesModule, SalesModule, ProductsModule, DashboardModule, LandingpageModule],
   controllers: [AppController],
   providers: [AppService],
 })
