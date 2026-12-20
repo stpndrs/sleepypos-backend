@@ -83,37 +83,43 @@ export class SalesController {
 			},
 		}),
 	)
-	uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
+	uploadPaymentProof(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
 		if (!file) {
 			throw new BadRequestException('File bukti pembayaran wajib diunggah!');
 		}
 
-		return {
-			message: 'Bukti pembayaran berhasil diunggah',
-			data: {
+		return successResponse(
+			res,
+			'Image stored successfully',
+			{
 				filename: file.filename,
 				path: `/uploads/payments/${file.filename}`,
 			},
-		};
+			null,
+			HttpStatus.CREATED
+		);
 	}
 
 	@Delete('remove-proof')
 	async removePaymentProof(
-		@Query('id') id?: string,
-		@Query('filename') filename?: string,
-		@Res() res?: Response,
+		@Query('id') id = '',
+		@Query('filename') filename = '',
+		@Res() res: Response,
 	) {
 		try {
 			const result = await this.salesService.removeProofPayment({ id, filename });
 			return successResponse(
-				res!,
-				'Bukti pembayaran berhasil dihapus',
+				res,
+				'Image deleted successfully',
 				result,
+				null,
+				HttpStatus.CREATED
 			);
 		} catch (error) {
-			return handleErrorResponse(res!, error);
+			return handleErrorResponse(res, error);
 		}
 	}
+
 	@Get(':id/proof')
 	async getPaymentProof(@Param('id') id: string, @Res() res: Response) {
 		try {
@@ -169,11 +175,15 @@ export class SalesController {
 	@Get()
 	async findAll(
 		@Query('search') search = '',
+		@Query('startDate') startDate = '',
+		@Query('endDate') endDate = '',
 		@Res() res: Response,
 	) {
 		try {
 			const { items, meta } = await this.salesService.findAll(
-				search
+				search,
+				startDate,
+				endDate
 			);
 			return successResponse(res, 'Sales retrieved successfully', items, meta);
 		} catch (error) {
