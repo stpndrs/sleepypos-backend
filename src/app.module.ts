@@ -9,17 +9,21 @@ import { ProductsModule } from './products/products.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { LandingpageModule } from './landingpage/landingpage.module.js';
+import { LlmModule } from './llm/llm.module.js';
 
 @Module({
   imports: [
     PrismaModule,
-    AuthModule,
-    UsersModule,
     PurchasesModule,
     InventoriesModule,
     SalesModule,
     ProductsModule,
     DashboardModule,
+    UsersModule,
+    AuthModule,
+    LandingpageModule,
+    LlmModule,
   ],
   controllers: [AppController],
   providers: [AppService],

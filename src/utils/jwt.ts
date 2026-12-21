@@ -4,9 +4,9 @@ import type { userRoles } from '../../generated/prisma/enums.js';
 
 const secret = process.env.JWT_SECRET;
 
-if (!secret) {
-  throw new Error('JWT_SECRET is required');
-}
+// if (!secret) {
+//   throw new Error('JWT_SECRET is required');
+// }
 
 const expiresIn = (process.env.JWT_EXPIRES_IN ??
   '1d') as JwtSignOptions['expiresIn'];
