@@ -7,39 +7,12 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStockDto } from './dto/create-stock.dto.js';
 import { UpdateStockDto } from './dto/update-stock.dto.js';
-import { StockEntity } from './entities/stock.entity.js';
-
-const stockSelect = {
-  id: true,
-  inventoryId: true,
-  stock: true,
-  datetime: true,
-  notes: true,
-  createdAt: true,
-  updatedAt: true,
-  inventory: {
-    select: {
-      id: true,
-      productId: true,
-      stock: true,
-      currentStock: true,
-      product: {
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          unit: true,
-        },
-      },
-    },
-  },
-} satisfies Prisma.StocksSelect;
 
 @Injectable()
 export class StocksService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateStockDto): Promise<StockEntity> {
+  async create(dto: CreateStockDto) {
     return this.prisma.$transaction(async (tx) => {
       const product = await tx.products.findUnique({
         where: { id: dto.productId },
@@ -81,7 +54,6 @@ export class StocksService {
           datetime: new Date(dto.datetime),
           notes: dto.notes ?? null,
         },
-        select: stockSelect,
       });
     });
   }
@@ -92,10 +64,7 @@ export class StocksService {
     search?: string,
     startDate?: string,
     endDate?: string,
-  ): Promise<{
-    items: StockEntity[];
-    meta: { page: number; limit: number; total: number; totalPages: number };
-  }> {
+  ) {
     const keyword = search?.trim();
     let parsedStart: Date | undefined;
     let parsedEnd: Date | undefined;
@@ -138,7 +107,24 @@ export class StocksService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.stocks.findMany({
         where,
-        select: stockSelect,
+        select: {
+          id: true,
+          stock: true,
+          datetime: true,
+          notes: true,
+          inventory: {
+            select: {
+              product: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  unit: true,
+                },
+              },
+            },
+          },
+        },
         orderBy: [{ datetime: 'desc' }, { createdAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -152,10 +138,27 @@ export class StocksService {
     };
   }
 
-  async findOne(id: string): Promise<StockEntity> {
+  async findOne(id: string) {
     const stock = await this.prisma.stocks.findUnique({
       where: { id },
-      select: stockSelect,
+      select: {
+        id: true,
+        stock: true,
+        datetime: true,
+        notes: true,
+        inventory: {
+          select: {
+            product: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                unit: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!stock) {
@@ -165,7 +168,7 @@ export class StocksService {
     return stock;
   }
 
-  async update(id: string, dto: UpdateStockDto): Promise<StockEntity> {
+  async update(id: string, dto: UpdateStockDto) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.stocks.findUnique({
         where: { id },
@@ -257,7 +260,6 @@ export class StocksService {
           }),
           ...(dto.notes !== undefined && { notes: dto.notes }),
         },
-        select: stockSelect,
       });
     });
   }

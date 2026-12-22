@@ -1,21 +1,4 @@
-import type { Units } from '../../../generated/prisma/enums.js';
-
-export class StockProductEntity {
-  id: string;
-  code: string;
-  name: string;
-  unit: Units;
-}
-
-export class StockInventoryEntity {
-  id: string;
-  productId: string;
-  stock: number;
-  currentStock: number;
-  product: StockProductEntity;
-}
-
-export class StockEntity {
+export class Stock {
   id: string;
   inventoryId: string;
   stock: number;
@@ -23,5 +6,4 @@ export class StockEntity {
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
-  inventory: StockInventoryEntity;
 }
