@@ -27,6 +27,5 @@ import { LlmModule } from './llm/llm.module.js';
   ],
   controllers: [AppController],
   providers: [AppService],
-  
 })
 export class AppModule {}

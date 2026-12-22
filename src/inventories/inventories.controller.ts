@@ -19,7 +19,7 @@ import { RolesGuard } from '../guards/roles.guard.js';
 
 @Controller('inventories')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('kasir')
+@Roles('kasir', 'owner')
 export class InventoriesController {
   constructor(private readonly inventoriesService: InventoriesService) {}
 

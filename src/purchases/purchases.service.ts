@@ -234,6 +234,7 @@ export class PurchasesService {
         purchasingDetails: {
           select: {
             id: true,
+            description: true,
             price: true,
             quantity: true,
             units: true,
@@ -263,6 +264,7 @@ export class PurchasesService {
           select: {
             id: true,
             purchasingId: true,
+            description: true,
             price: true,
             quantity: true,
             units: true,
@@ -367,6 +369,7 @@ export class PurchasesService {
 
       for (const detail of dto.purchasingDetails) {
         const data = {
+          description: detail.description,
           price: detail.price,
           quantity: detail.quantity,
           units: detail.units,

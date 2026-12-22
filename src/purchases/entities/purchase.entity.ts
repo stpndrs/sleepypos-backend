@@ -3,6 +3,7 @@ import type { Units } from '../../../generated/prisma/enums.js';
 export class PurchasingDetailEntity {
   id: string;
   purchasingId: string;
+  description: string;
   price: number;
   quantity: number;
   units: Units;
