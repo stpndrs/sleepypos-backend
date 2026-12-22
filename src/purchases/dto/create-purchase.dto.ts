@@ -14,6 +14,10 @@ import {
 import { Units } from '../../../generated/prisma/enums.js';
 
 export class CreatePurchasingDetailDto {
+  @IsString()
+  @IsNotEmpty()
+  description: string;
+
   @IsInt()
   @Min(0)
   price: number;
