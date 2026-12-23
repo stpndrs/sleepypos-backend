@@ -11,6 +11,7 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { LandingpageModule } from './landingpage/landingpage.module.js';
 import { LlmModule } from './llm/llm.module.js';
+import { StocksModule } from './stocks/stocks.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { LlmModule } from './llm/llm.module.js';
     AuthModule,
     LandingpageModule,
     LlmModule,
+    StocksModule,
   ],
   controllers: [AppController],
   providers: [AppService],
