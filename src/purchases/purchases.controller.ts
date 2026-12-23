@@ -11,20 +11,23 @@ import {
   Put,
   Query,
   Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import {
-  ExportField,
-  exportFile,
-  ExportFormat,
-} from '../utils/export-xlsx.js';
-import {
-  handleErrorResponse,
-  successResponse,
-} from '../utils/response.js';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { RolesGuard } from '../guards/roles.guard.js';
+import { ExportField, exportFile, ExportFormat } from '../utils/export-xlsx.js';
+import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { CreatePurchaseDto } from './dto/create-purchase.dto.js';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto.js';
 import { PurchasesService } from './purchases.service.js';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import * as fs from 'fs';
 
 export interface PurchaseExportItem {
   id: string;
@@ -35,6 +38,7 @@ export interface PurchaseExportItem {
   paymentProof: string;
   notes: string;
   detailId: string;
+  description: string;
   price: number;
   quantity: number;
   units: string;
@@ -55,10 +59,142 @@ function formatDate(value: Date | null): string {
 }
 
 @Controller('purchases')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
+  @Post('upload-proof')
+  @Roles('kasir')
+  @UseInterceptors(
+    FileInterceptor('paymentProof', {
+      storage: diskStorage({
+        destination: (req, file, callback) => {
+          const uploadPath = './uploads/payments/purchases';
+          if (!fs.existsSync(uploadPath)) {
+            fs.mkdirSync(uploadPath, { recursive: true });
+          }
+          callback(null, uploadPath);
+        },
+        filename: (req, file, callback) => {
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `proof-${uniqueSuffix}${ext}`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException(
+              'Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!',
+            ),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+      limits: {
+        fileSize: 2 * 1024 * 1024,
+      },
+    }),
+  )
+  uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File bukti pembayaran wajib diunggah!');
+    }
+
+    return {
+      message: 'Bukti pembayaran berhasil diunggah',
+      data: {
+        filename: file.filename,
+        path: `/uploads/payments/purchases/${file.filename}`,
+      },
+    };
+  }
+
+  @Delete('remove-product-image')
+  @Roles('kasir')
+  async removeProductImage(
+    @Query('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    try {
+      const result = await this.purchasesService.removeProductImage(filename);
+      return successResponse(res, 'Gambar produk berhasil dihapus', result);
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
+  @Roles('kasir')
+  @Delete('remove-proof')
+  async removePaymentProof(
+    @Query('id') id?: string,
+    @Query('filename') filename?: string,
+    @Res() res?: Response,
+  ) {
+    try {
+      const result = await this.purchasesService.removeProofPayment({
+        id,
+        filename,
+      });
+      return successResponse(res!, 'Bukti pembayaran berhasil dihapus', result);
+    } catch (error) {
+      return handleErrorResponse(res!, error);
+    }
+  }
+
+  @Post('upload-product-image')
+  @Roles('kasir')
+  @UseInterceptors(
+    FileInterceptor('productImage', {
+      storage: diskStorage({
+        destination: (req, file, callback) => {
+          const uploadPath = './uploads/products/purchases';
+          if (!fs.existsSync(uploadPath)) {
+            fs.mkdirSync(uploadPath, { recursive: true });
+          }
+          callback(null, uploadPath);
+        },
+        filename: (req, file, callback) => {
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `product-${uniqueSuffix}${ext}`);
+        },
+      }),
+      fileFilter: (req, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException(
+              'Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!',
+            ),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+      limits: {
+        fileSize: 2 * 1024 * 1024,
+      },
+    }),
+  )
+  uploadProductImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File gambar produk wajib diunggah!');
+    }
+
+    return {
+      message: 'Gambar produk berhasil diunggah',
+      data: {
+        filename: file.filename,
+        path: `/uploads/products/purchases/${file.filename}`,
+      },
+    };
+  }
+
   @Post()
+  @Roles('kasir')
   async create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Res() res: Response,
@@ -77,7 +213,23 @@ export class PurchasesController {
     }
   }
 
+  @Get('transaction-code')
+  @Roles('kasir')
+  async findTransactionCode(@Res() res: Response) {
+    try {
+      const item = await this.purchasesService.findLastOne();
+      return successResponse(
+        res,
+        'Purchase transaction code retrieved successfully',
+        item,
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
   @Get()
+  @Roles('kasir', 'owner')
   async findAll(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
@@ -104,6 +256,7 @@ export class PurchasesController {
   }
 
   @Get('export')
+  @Roles('kasir')
   async export(
     @Res() res: Response,
     @Query('search') search?: string,
@@ -154,6 +307,7 @@ export class PurchasesController {
         { header: 'BUKTI BAYAR', key: 'paymentProof', width: 25 },
         { header: 'CATATAN', key: 'notes', width: 30 },
         { header: 'ID DETAIL', key: 'detailId', width: 40 },
+        { header: 'DESKRIPSI', key: 'description', width: 30 },
         { header: 'HARGA SATUAN', key: 'price', width: 20 },
         { header: 'QTY', key: 'quantity', width: 15 },
         { header: 'SATUAN', key: 'units', width: 15 },
@@ -180,6 +334,7 @@ export class PurchasesController {
             {
               ...baseSale,
               detailId: '-',
+              description: '-',
               price: 0,
               quantity: 0,
               units: '-',
@@ -192,6 +347,7 @@ export class PurchasesController {
         return purchase.purchasingDetails.map((detail) => ({
           ...baseSale,
           detailId: detail.id,
+          description: detail.description ?? '-',
           price: Number(detail.price ?? 0),
           quantity: Number(detail.quantity ?? 0),
           units: detail.units ?? '-',
@@ -215,6 +371,7 @@ export class PurchasesController {
   }
 
   @Get(':id')
+  @Roles('kasir', 'owner')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
       const purchase = await this.purchasesService.findOne(id);
@@ -225,6 +382,7 @@ export class PurchasesController {
   }
 
   @Put(':id')
+  @Roles('kasir')
   async update(
     @Param('id') id: string,
     @Body() updatePurchaseDto: UpdatePurchaseDto,
@@ -242,6 +400,7 @@ export class PurchasesController {
   }
 
   @Delete(':id')
+  @Roles('kasir')
   async remove(@Param('id') id: string, @Res() res: Response) {
     try {
       const removed = await this.purchasesService.remove(id);

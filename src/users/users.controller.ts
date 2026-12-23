@@ -10,14 +10,20 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { RolesGuard } from '../guards/roles.guard.js';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto, UpdateUserStatusDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
 @Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('owner')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

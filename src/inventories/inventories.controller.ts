@@ -8,12 +8,18 @@ import {
   Delete,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { InventoriesService } from './inventories.service.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { RolesGuard } from '../guards/roles.guard.js';
 
 @Controller('inventories')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('kasir', 'owner')
 export class InventoriesController {
   constructor(private readonly inventoriesService: InventoriesService) {}
 
