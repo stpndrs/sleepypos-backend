@@ -14,7 +14,7 @@ export class SaleDetails {
 
 export class Sales {
     id: string
-    cashierId: string
+    cashierId: string | null
     code: string
     customerName: string | null
     customerPhone: string | null

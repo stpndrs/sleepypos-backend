@@ -61,20 +61,24 @@ export class ProductsController {
     }),
   )
   uploadProductImage(@UploadedFile() file: Express.Multer.File, @Res() res: Response,) {
-    if (!file) {
-      throw new BadRequestException('File gambar produk wajib diunggah!');
-    }
+    try {
+      if (!file) {
+        throw new BadRequestException('File gambar produk wajib diunggah!');
+      }
 
-    return successResponse(
-      res,
-      'Image stored successfully',
-      {
-        filename: file.filename,
-        path: `/uploads/products/${file.filename}`,
-      },
-      null,
-      HttpStatus.CREATED
-    );
+      return successResponse(
+        res,
+        'Image stored successfully',
+        {
+          filename: file.filename,
+          path: `/uploads/products/${file.filename}`,
+        },
+        null,
+        HttpStatus.CREATED
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
   }
 
   @Delete('remove-image')
