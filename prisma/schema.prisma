@@ -96,8 +96,8 @@ enum SaleStatus {
 
 model Sales {
   id            String            @id @default(uuid())
-  cashier       Users             @relation(fields: [cashierId], references: [id])
-  cashierId     String            @map("cashier_id")
+  cashier       Users?            @relation(fields: [cashierId], references: [id])
+  cashierId     String?           @map("cashier_id")
   code          String
   customerName  String?           @map("customer_name")
   customerPhone String?           @map("customer_phone")
