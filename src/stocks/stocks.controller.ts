@@ -8,18 +8,24 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { CreateStockDto } from './dto/create-stock.dto.js';
 import { UpdateStockDto } from './dto/update-stock.dto.js';
 import { StocksService } from './stocks.service.js';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { RolesGuard } from '../guards/roles.guard.js';
 
 @Controller('stocks')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class StocksController {
   constructor(private readonly stocksService: StocksService) {}
 
   @Post()
+  @Roles('kasir')
   async create(@Body() createStockDto: CreateStockDto, @Res() res: Response) {
     try {
       const stock = await this.stocksService.create(createStockDto);
@@ -36,6 +42,7 @@ export class StocksController {
   }
 
   @Get()
+  @Roles('kasir', 'owner')
   async findAll(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
@@ -66,6 +73,7 @@ export class StocksController {
   }
 
   @Get(':id')
+  @Roles('kasir', 'owner')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
       const stock = await this.stocksService.findOne(id);
@@ -76,6 +84,7 @@ export class StocksController {
   }
 
   @Put(':id')
+  @Roles('kasir')
   async update(
     @Param('id') id: string,
     @Body() updateStockDto: UpdateStockDto,
