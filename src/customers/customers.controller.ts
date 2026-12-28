@@ -12,6 +12,7 @@ import {
   Res,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
@@ -22,12 +23,17 @@ import { handleErrorResponse, successResponse } from '../utils/response.js';
 import { CustomersService } from './customers.service.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
+import { Roles } from '../guards/roles.decorator.js';
+import { RolesGuard } from '../guards/roles.guard.js';
 
 @Controller('customers')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Post('upload-image')
+  @Roles('kasir')
   @UseInterceptors(
     FileInterceptor('image', {
       storage: diskStorage({
@@ -76,6 +82,7 @@ export class CustomersController {
   }
 
   @Delete('remove-image')
+  @Roles('kasir')
   async removeCustomerImage(
     @Query('id') id = '',
     @Query('filename') filename = '',
@@ -97,6 +104,7 @@ export class CustomersController {
   }
 
   @Post()
+  @Roles('kasir')
   async create(
     @Body() createCustomerDto: CreateCustomerDto,
     @Res() res: Response,
@@ -116,6 +124,7 @@ export class CustomersController {
   }
 
   @Get()
+  @Roles('kasir','owner')
   async findAll(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
@@ -142,6 +151,7 @@ export class CustomersController {
   }
 
   @Get(':id')
+  @Roles('kasir','owner')
   async findOne(@Param('id') id: string, @Res() res: Response) {
     try {
       const customer = await this.customersService.findOne(id);
@@ -156,6 +166,7 @@ export class CustomersController {
   }
 
   @Put(':id')
+  @Roles('kasir')
   async update(
     @Param('id') id: string,
     @Body() updateCustomerDto: UpdateCustomerDto,
@@ -173,6 +184,7 @@ export class CustomersController {
   }
 
   @Delete(':id')
+  @Roles('kasir')
   async remove(@Param('id') id: string, @Res() res: Response) {
     try {
       const customer = await this.customersService.remove(id);
