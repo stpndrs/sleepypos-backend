@@ -15,40 +15,38 @@ import { CreatePurchasingDetailDto } from './create-purchase.dto.js';
 
 export class UpdatePurchasingDetailDto extends CreatePurchasingDetailDto {
   @IsOptional()
-  @IsUUID()
+  @IsUUID('all', { message: 'ID must be a valid UUID' })
   id?: string;
 }
 
 export class UpdatePurchaseDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsString({ message: 'Code must be a string' })
+  @IsNotEmpty({ message: 'Code is required' })
   code: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Buyer name must be a string' })
   buyerName?: string;
 
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: 'Total paid must be an integer' })
+  @Min(0, { message: 'Total paid must be at least 0' })
   totalPayyed: number;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Payment proof must be a string' })
   paymentProof?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({}, { message: 'Date must be a valid ISO date string' })
   date?: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Notes must be a string' })
   notes?: string;
 
-  @IsArray()
-  @ArrayMinSize(1)
+  @IsArray({ message: 'Purchasing details must be an array' })
+  @ArrayMinSize(1, { message: 'Purchasing details must contain at least 1 item' })
   @ValidateNested({ each: true })
   @Type(() => UpdatePurchasingDetailDto)
   purchasingDetails: UpdatePurchasingDetailDto[];
-
-  
 }
