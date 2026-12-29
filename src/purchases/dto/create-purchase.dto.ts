@@ -14,57 +14,57 @@ import {
 import { Units } from '../../../generated/prisma/enums.js';
 
 export class CreatePurchasingDetailDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsString({ message: 'Description must be a string' })
+  @IsNotEmpty({ message: 'Description is required' })
   description: string;
 
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: 'Price must be an integer' })
+  @Min(0, { message: 'Price must be at least 0' })
   price: number;
 
-  @IsInt()
-  @Min(1)
+  @IsInt({ message: 'Quantity must be an integer' })
+  @Min(1, { message: 'Quantity must be at least 1' })
   quantity: number;
 
-  @IsEnum(Units)
+  @IsEnum(Units, { message: 'Units must be one of: kg, pcs, mg, g, pack' })
   units: Units;
 
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: 'Subtotal must be an integer' })
+  @Min(0, { message: 'Subtotal must be at least 0' })
   subtotal: number;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Product image must be a string' })
   productImage?: string;
 }
 
 export class CreatePurchaseDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsString({ message: 'Code must be a string' })
+  @IsNotEmpty({ message: 'Code is required' })
   code: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Buyer name must be a string' })
   buyerName?: string;
 
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: 'Total paid must be an integer' })
+  @Min(0, { message: 'Total paid must be at least 0' })
   totalPayyed: number;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Payment proof must be a string' })
   paymentProof?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({}, { message: 'Date must be a valid ISO date string' })
   date?: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Notes must be a string' })
   notes?: string;
 
-  @IsArray()
-  @ArrayMinSize(1)
+  @IsArray({ message: 'Purchasing details must be an array' })
+  @ArrayMinSize(1, { message: 'Purchasing details must contain at least 1 item' })
   @ValidateNested({ each: true })
   @Type(() => CreatePurchasingDetailDto)
   purchasingDetails: CreatePurchasingDetailDto[];
