@@ -177,13 +177,15 @@ export class SalesController {
 		@Query('search') search = '',
 		@Query('startDate') startDate = '',
 		@Query('endDate') endDate = '',
+		@Query('status') status = '',
 		@Res() res: Response,
 	) {
 		try {
 			const { items, meta } = await this.salesService.findAll(
 				search,
 				startDate,
-				endDate
+				endDate,
+				status
 			);
 			return successResponse(res, 'Sales retrieved successfully', items, meta);
 		} catch (error) {

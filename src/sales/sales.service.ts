@@ -146,13 +146,18 @@ export class SalesService {
 	}
 
 	async findAll(search?: string, startDate?: Date | string,
-		endDate?: Date | string) {
+		endDate?: Date | string, status?: string) {
 		const keyword = search?.trim();
+		const saleStatus = status?.trim();
 		const whereOr: Prisma.SalesWhereInput[] = [];
 
 		if (keyword) {
 			whereOr.push({ code: { contains: keyword, mode: 'insensitive' } });
 			whereOr.push({ customerName: { contains: keyword, mode: 'insensitive' } });
+		}
+
+		if (saleStatus) {
+			whereOr.push({ status: { equals: saleStatus as SaleStatus } })
 		}
 
 		const where: Prisma.SalesWhereInput = {
