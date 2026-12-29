@@ -1,8 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  GatewayTimeoutException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class LlmService {
+  private readonly logger = new Logger(LlmService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async generateFaqReply(userMessage: string): Promise<string> {
@@ -11,8 +19,8 @@ export class LlmService {
     const model = (process.env.LLM_MODEL || '').trim();
 
     if (!baseUrl || !apiKey || !model) {
-      throw new Error(
-        'Konfigurasi Groq di .env belum lengkap (LLM_API_URL, LLM_API_KEY, LLM_MODEL)',
+      throw new ServiceUnavailableException(
+        'Layanan asisten belum dikonfigurasi',
       );
     }
 
@@ -30,29 +38,51 @@ export class LlmService {
 
     const systemPrompt = this.buildSystemPrompt(products);
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.7,
-        max_tokens: 500,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage.trim() },
-        ],
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.7,
+          max_tokens: 500,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage.trim() },
+          ],
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (error) {
+      const name = (error as { name?: string })?.name;
+      this.logger.error(`Permintaan asisten gagal: ${name ?? 'unknown'}`);
+      if (name === 'TimeoutError') {
+        throw new GatewayTimeoutException(
+          'Layanan asisten terlalu lama merespons',
+        );
+      }
+      throw new BadGatewayException('Layanan asisten sedang tidak tersedia');
+    }
 
     if (!response.ok) {
       const errorBody = await response.text().catch(() => '');
-      throw new Error(`Groq mengembalikan status ${response.status}: ${errorBody}`);
+      this.logger.warn(
+        `Provider asisten mengembalikan status ${response.status}: ${errorBody.slice(0, 500)}`,
+      );
+      throw new BadGatewayException('Layanan asisten sedang tidak tersedia');
     }
 
-    const data = await response.json();
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      throw new BadGatewayException('Respons layanan asisten tidak valid');
+    }
+
     const rawContent =
       typeof data?.choices?.[0]?.message?.content === 'string'
         ? data.choices[0].message.content
@@ -60,7 +90,7 @@ export class LlmService {
     const reply = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
     if (!reply) {
-      throw new Error('Groq mengembalikan respons kosong');
+      throw new BadGatewayException('Layanan asisten mengembalikan respons kosong');
     }
 
     return reply;
