@@ -5,6 +5,6 @@ import { CreateUserDto } from './create-user.dto.js';
 export class UpdateUserDto extends PartialType(CreateUserDto) {}
 
 export class UpdateUserStatusDto {
-  @IsBoolean()
+  @IsBoolean({ message: 'isActive must be a boolean' })
   isActive: boolean;
 }
