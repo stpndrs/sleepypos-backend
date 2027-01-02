@@ -64,7 +64,7 @@ export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
   @Post('upload-proof')
-  @Roles('kasir')
+  @Roles('owner')
   @UseInterceptors(
     FileInterceptor('paymentProof', {
       storage: diskStorage({
@@ -113,7 +113,7 @@ export class PurchasesController {
   }
 
   @Delete('remove-product-image')
-  @Roles('kasir')
+  @Roles('owner')
   async removeProductImage(
     @Query('filename') filename: string,
     @Res() res: Response,
@@ -126,7 +126,7 @@ export class PurchasesController {
     }
   }
 
-  @Roles('kasir')
+  @Roles('owner')
   @Delete('remove-proof')
   async removePaymentProof(
     @Query('id') id?: string,
@@ -145,7 +145,7 @@ export class PurchasesController {
   }
 
   @Post('upload-product-image')
-  @Roles('kasir')
+  @Roles('owner')
   @UseInterceptors(
     FileInterceptor('productImage', {
       storage: diskStorage({
@@ -194,7 +194,7 @@ export class PurchasesController {
   }
 
   @Post()
-  @Roles('kasir')
+  @Roles('owner')
   async create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Res() res: Response,
@@ -214,7 +214,7 @@ export class PurchasesController {
   }
 
   @Get('transaction-code')
-  @Roles('kasir')
+  @Roles('owner')
   async findTransactionCode(@Res() res: Response) {
     try {
       const item = await this.purchasesService.findLastOne();
@@ -256,7 +256,7 @@ export class PurchasesController {
   }
 
   @Get('export')
-  @Roles('kasir')
+  @Roles('kasir', 'owner')
   async export(
     @Res() res: Response,
     @Query('search') search?: string,
@@ -382,7 +382,7 @@ export class PurchasesController {
   }
 
   @Put(':id')
-  @Roles('kasir')
+  @Roles('owner')
   async update(
     @Param('id') id: string,
     @Body() updatePurchaseDto: UpdatePurchaseDto,
@@ -400,7 +400,7 @@ export class PurchasesController {
   }
 
   @Delete(':id')
-  @Roles('kasir')
+  @Roles('owner')
   async remove(@Param('id') id: string, @Res() res: Response) {
     try {
       const removed = await this.purchasesService.remove(id);
