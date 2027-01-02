@@ -259,9 +259,7 @@ export class PurchasesController {
   @Roles('kasir', 'owner')
   async export(
     @Res() res: Response,
-    @Query('search') search?: string,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
+    @Query('ids') ids?: string | string[],
     @Query('format') format?: string,
   ) {
     try {
@@ -272,31 +270,16 @@ export class PurchasesController {
         ? (format as ExportFormat)
         : 'xlsx';
 
-      let parsedStartDate: Date | undefined;
-      let parsedEndDate: Date | undefined;
+      const idsList = (Array.isArray(ids) ? ids : [ids])
+        .flatMap((value) => value?.split(',') ?? [])
+        .map((value) => value.trim())
+        .filter(Boolean);
 
-      if (startDate) {
-        parsedStartDate = new Date(startDate);
-        parsedStartDate.setHours(0, 0, 0, 0);
+      if (idsList.length === 0) {
+        throw new BadRequestException('At least one purchase id is required');
       }
 
-      if (endDate) {
-        parsedEndDate = new Date(endDate);
-        parsedEndDate.setHours(23, 59, 59, 999);
-      }
-
-      if (
-        (parsedStartDate && Number.isNaN(parsedStartDate.getTime())) ||
-        (parsedEndDate && Number.isNaN(parsedEndDate.getTime()))
-      ) {
-        throw new BadRequestException('Invalid startDate or endDate');
-      }
-
-      const items = await this.purchasesService.findForExport(
-        search,
-        parsedStartDate,
-        parsedEndDate,
-      );
+      const items = await this.purchasesService.findForExport(idsList);
 
       const fields: ExportField<PurchaseExportItem>[] = [
         { header: 'ID', key: 'id', width: 40 },

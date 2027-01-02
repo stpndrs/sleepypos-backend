@@ -187,40 +187,9 @@ export class PurchasesService {
     };
   }
 
-  async findForExport(
-    search?: string,
-    startDate?: Date | string,
-    endDate?: Date | string,
-  ) {
-    const keyword = search?.trim();
-
+  async findForExport(ids: string[]) {
     return this.prisma.purchases.findMany({
-      where: {
-        ...(keyword
-          ? {
-              OR: [
-                {
-                  code: {
-                    contains: keyword,
-                    mode: 'insensitive' as const,
-                  },
-                },
-                {
-                  buyerName: {
-                    contains: keyword,
-                    mode: 'insensitive' as const,
-                  },
-                },
-              ],
-            }
-          : {}),
-        ...((startDate || endDate) && {
-          date: {
-            ...(startDate && { gte: new Date(startDate).toISOString() }),
-            ...(endDate && { lte: new Date(endDate).toISOString() }),
-          },
-        }),
-      },
+      where: { id: { in: ids } },
       select: {
         id: true,
         code: true,

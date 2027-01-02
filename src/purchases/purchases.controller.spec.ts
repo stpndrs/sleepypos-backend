@@ -223,37 +223,46 @@ describe('PurchasesController', () => {
   });
 
   describe('export', () => {
-    it('harus meneruskan filter tanggal dan memanggil exportFile', async () => {
+    it('harus meneruskan list ids dan memanggil exportFile', async () => {
       const res = createMockResponse();
       service.findForExport.mockResolvedValue([mockPurchase]);
-      const start = new Date('2026-12-01');
-      start.setHours(0, 0, 0, 0);
-      const end = new Date('2026-12-31');
-      end.setHours(23, 59, 59, 999);
 
-      await controller.export(res, 'PR', '2026-12-01', '2026-12-31', 'csv');
+      await controller.export(res, 'id-1, id-2', 'csv');
 
-      expect(service.findForExport).toHaveBeenCalledWith('PR', start, end);
+      expect(service.findForExport).toHaveBeenCalledWith(['id-1', 'id-2']);
       expect(exportFile).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'csv', items: expect.any(Array) }),
       );
+    });
+
+    it('harus menerima ids yang dikirim berulang', async () => {
+      const res = createMockResponse();
+      service.findForExport.mockResolvedValue([]);
+
+      await controller.export(res, ['id-1', 'id-2,id-3']);
+
+      expect(service.findForExport).toHaveBeenCalledWith([
+        'id-1',
+        'id-2',
+        'id-3',
+      ]);
     });
 
     it('harus memakai format xlsx saat format tidak dikenal', async () => {
       const res = createMockResponse();
       service.findForExport.mockResolvedValue([]);
 
-      await controller.export(res, undefined, undefined, undefined, 'docx');
+      await controller.export(res, purchaseId, 'docx');
 
       expect(exportFile).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'xlsx' }),
       );
     });
 
-    it('harus mengembalikan 400 jika startDate tidak valid', async () => {
+    it('harus mengembalikan 400 jika ids kosong', async () => {
       const res = createMockResponse();
 
-      await controller.export(res, undefined, 'bukan-tanggal');
+      await controller.export(res, ' , ', 'csv');
 
       expect(res.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
       expect(service.findForExport).not.toHaveBeenCalled();

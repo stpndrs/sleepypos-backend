@@ -234,37 +234,18 @@ describe('PurchasesService', () => {
   });
 
   describe('findForExport', () => {
-    it('harus menggabungkan search dan rentang tanggal', async () => {
+    it('harus memfilter purchase berdasarkan daftar id', async () => {
       prisma.purchases.findMany.mockResolvedValue([mockPurchase]);
 
-      const result = await service.findForExport('PR', '2026-12-01', '2026-12-31');
+      const result = await service.findForExport([purchaseId, 'other-id']);
 
       expect(prisma.purchases.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            OR: [
-              { code: { contains: 'PR', mode: 'insensitive' } },
-              { buyerName: { contains: 'PR', mode: 'insensitive' } },
-            ],
-            date: {
-              gte: new Date('2026-12-01').toISOString(),
-              lte: new Date('2026-12-31').toISOString(),
-            },
-          },
+          where: { id: { in: [purchaseId, 'other-id'] } },
           orderBy: { date: 'desc' },
         }),
       );
       expect(result).toEqual([mockPurchase]);
-    });
-
-    it('harus tanpa where tanggal saat startDate/endDate kosong', async () => {
-      prisma.purchases.findMany.mockResolvedValue([]);
-
-      await service.findForExport();
-
-      expect(prisma.purchases.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
-      );
     });
   });
 
