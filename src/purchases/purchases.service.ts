@@ -133,19 +133,35 @@ export class PurchasesService {
     page = 1,
     limit = 10,
     search?: string,
+    startDate?: Date,
+    endDate?: Date,
   ): Promise<{
     items: PurchaseEntity[];
     meta: { page: number; limit: number; total: number; totalPages: number };
   }> {
     const keyword = search?.trim();
-    const where = keyword
-      ? {
-          OR: [
-            { code: { contains: keyword, mode: 'insensitive' as const } },
-            { buyerName: { contains: keyword, mode: 'insensitive' as const } },
-          ],
-        }
-      : undefined;
+    const where =
+      keyword || startDate || endDate
+        ? {
+            ...(keyword && {
+              OR: [
+                { code: { contains: keyword, mode: 'insensitive' as const } },
+                {
+                  buyerName: {
+                    contains: keyword,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ],
+            }),
+            ...((startDate || endDate) && {
+              date: {
+                ...(startDate && { gte: startDate }),
+                ...(endDate && { lte: endDate }),
+              },
+            }),
+          }
+        : undefined;
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.purchases.findMany({

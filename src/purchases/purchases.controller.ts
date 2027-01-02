@@ -234,15 +234,40 @@ export class PurchasesController {
     @Query('page') page = '1',
     @Query('limit') limit = '10',
     @Query('search') search = '',
+    @Query('startDate') startDate = '',
+    @Query('endDate') endDate = '',
     @Res() res: Response,
   ) {
     try {
       const currentPage = Math.max(Number(page) || 1, 1);
       const perPage = Math.min(Math.max(Number(limit) || 10, 1), 100);
+
+      let parsedStartDate: Date | undefined;
+      let parsedEndDate: Date | undefined;
+
+      if (startDate) {
+        parsedStartDate = new Date(startDate);
+        parsedStartDate.setHours(0, 0, 0, 0);
+      }
+
+      if (endDate) {
+        parsedEndDate = new Date(endDate);
+        parsedEndDate.setHours(23, 59, 59, 999);
+      }
+
+      if (
+        (parsedStartDate && Number.isNaN(parsedStartDate.getTime())) ||
+        (parsedEndDate && Number.isNaN(parsedEndDate.getTime()))
+      ) {
+        throw new BadRequestException('Invalid startDate or endDate');
+      }
+
       const { items, meta } = await this.purchasesService.findAll(
         currentPage,
         perPage,
         search,
+        parsedStartDate,
+        parsedEndDate,
       );
       return successResponse(
         res,

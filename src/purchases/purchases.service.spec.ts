@@ -231,6 +231,27 @@ describe('PurchasesService', () => {
         },
       });
     });
+
+    it('harus menggabungkan search dan rentang tanggal pada findMany dan count', async () => {
+      const start = new Date('2026-12-01');
+      const end = new Date('2026-12-31');
+      const expectedWhere = {
+        OR: [
+          { code: { contains: 'budi', mode: 'insensitive' } },
+          { buyerName: { contains: 'budi', mode: 'insensitive' } },
+        ],
+        date: { gte: start, lte: end },
+      };
+
+      await service.findAll(1, 10, 'budi', start, end);
+
+      expect(prisma.purchases.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expectedWhere }),
+      );
+      expect(prisma.purchases.count).toHaveBeenCalledWith({
+        where: expectedWhere,
+      });
+    });
   });
 
   describe('findForExport', () => {

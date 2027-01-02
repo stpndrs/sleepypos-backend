@@ -180,9 +180,15 @@ describe('PurchasesController', () => {
         meta: { page: 2, limit: 20, total: 1, totalPages: 1 },
       });
 
-      await controller.findAll('2', '20', 'Budi', res);
+      await controller.findAll('2', '20', 'Budi', '', '', res);
 
-      expect(service.findAll).toHaveBeenCalledWith(2, 20, 'Budi');
+      expect(service.findAll).toHaveBeenCalledWith(
+        2,
+        20,
+        'Budi',
+        undefined,
+        undefined,
+      );
       expect(res.status).toHaveBeenCalledWith(HttpStatus.OK);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -196,11 +202,33 @@ describe('PurchasesController', () => {
       const res = createMockResponse();
       service.findAll.mockResolvedValue({ items: [], meta: {} });
 
-      await controller.findAll('0', '999', '', res);
-      expect(service.findAll).toHaveBeenCalledWith(1, 100, '');
+      await controller.findAll('0', '999', '', '', '', res);
+      expect(service.findAll).toHaveBeenCalledWith(1, 100, '', undefined, undefined);
 
-      await controller.findAll('abc', 'abc', '', res);
-      expect(service.findAll).toHaveBeenCalledWith(1, 10, '');
+      await controller.findAll('abc', 'abc', '', '', '', res);
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, '', undefined, undefined);
+    });
+
+    it('harus meneruskan startDate dan endDate ke service', async () => {
+      const res = createMockResponse();
+      service.findAll.mockResolvedValue({ items: [], meta: {} });
+      const start = new Date('2026-12-01');
+      start.setHours(0, 0, 0, 0);
+      const end = new Date('2026-12-31');
+      end.setHours(23, 59, 59, 999);
+
+      await controller.findAll('1', '10', '', '2026-12-01', '2026-12-31', res);
+
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, '', start, end);
+    });
+
+    it('harus mengembalikan 400 jika startDate atau endDate tidak valid', async () => {
+      const res = createMockResponse();
+
+      await controller.findAll('1', '10', '', 'bukan-tanggal', '', res);
+
+      expect(res.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+      expect(service.findAll).not.toHaveBeenCalled();
     });
   });
 
