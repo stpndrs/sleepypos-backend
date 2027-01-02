@@ -180,9 +180,15 @@ describe('PurchasesController', () => {
         meta: { page: 2, limit: 20, total: 1, totalPages: 1 },
       });
 
-      await controller.findAll('2', '20', 'Budi', res);
+      await controller.findAll('2', '20', 'Budi', '', '', res);
 
-      expect(service.findAll).toHaveBeenCalledWith(2, 20, 'Budi');
+      expect(service.findAll).toHaveBeenCalledWith(
+        2,
+        20,
+        'Budi',
+        undefined,
+        undefined,
+      );
       expect(res.status).toHaveBeenCalledWith(HttpStatus.OK);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -196,11 +202,33 @@ describe('PurchasesController', () => {
       const res = createMockResponse();
       service.findAll.mockResolvedValue({ items: [], meta: {} });
 
-      await controller.findAll('0', '999', '', res);
-      expect(service.findAll).toHaveBeenCalledWith(1, 100, '');
+      await controller.findAll('0', '999', '', '', '', res);
+      expect(service.findAll).toHaveBeenCalledWith(1, 100, '', undefined, undefined);
 
-      await controller.findAll('abc', 'abc', '', res);
-      expect(service.findAll).toHaveBeenCalledWith(1, 10, '');
+      await controller.findAll('abc', 'abc', '', '', '', res);
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, '', undefined, undefined);
+    });
+
+    it('harus meneruskan startDate dan endDate ke service', async () => {
+      const res = createMockResponse();
+      service.findAll.mockResolvedValue({ items: [], meta: {} });
+      const start = new Date('2026-12-01');
+      start.setHours(0, 0, 0, 0);
+      const end = new Date('2026-12-31');
+      end.setHours(23, 59, 59, 999);
+
+      await controller.findAll('1', '10', '', '2026-12-01', '2026-12-31', res);
+
+      expect(service.findAll).toHaveBeenCalledWith(1, 10, '', start, end);
+    });
+
+    it('harus mengembalikan 400 jika startDate atau endDate tidak valid', async () => {
+      const res = createMockResponse();
+
+      await controller.findAll('1', '10', '', 'bukan-tanggal', '', res);
+
+      expect(res.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+      expect(service.findAll).not.toHaveBeenCalled();
     });
   });
 
@@ -223,37 +251,46 @@ describe('PurchasesController', () => {
   });
 
   describe('export', () => {
-    it('harus meneruskan filter tanggal dan memanggil exportFile', async () => {
+    it('harus meneruskan list ids dan memanggil exportFile', async () => {
       const res = createMockResponse();
       service.findForExport.mockResolvedValue([mockPurchase]);
-      const start = new Date('2026-12-01');
-      start.setHours(0, 0, 0, 0);
-      const end = new Date('2026-12-31');
-      end.setHours(23, 59, 59, 999);
 
-      await controller.export(res, 'PR', '2026-12-01', '2026-12-31', 'csv');
+      await controller.export(res, 'id-1, id-2', 'csv');
 
-      expect(service.findForExport).toHaveBeenCalledWith('PR', start, end);
+      expect(service.findForExport).toHaveBeenCalledWith(['id-1', 'id-2']);
       expect(exportFile).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'csv', items: expect.any(Array) }),
       );
+    });
+
+    it('harus menerima ids yang dikirim berulang', async () => {
+      const res = createMockResponse();
+      service.findForExport.mockResolvedValue([]);
+
+      await controller.export(res, ['id-1', 'id-2,id-3']);
+
+      expect(service.findForExport).toHaveBeenCalledWith([
+        'id-1',
+        'id-2',
+        'id-3',
+      ]);
     });
 
     it('harus memakai format xlsx saat format tidak dikenal', async () => {
       const res = createMockResponse();
       service.findForExport.mockResolvedValue([]);
 
-      await controller.export(res, undefined, undefined, undefined, 'docx');
+      await controller.export(res, purchaseId, 'docx');
 
       expect(exportFile).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'xlsx' }),
       );
     });
 
-    it('harus mengembalikan 400 jika startDate tidak valid', async () => {
+    it('harus mengembalikan 400 jika ids kosong', async () => {
       const res = createMockResponse();
 
-      await controller.export(res, undefined, 'bukan-tanggal');
+      await controller.export(res, ' , ', 'csv');
 
       expect(res.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
       expect(service.findForExport).not.toHaveBeenCalled();

@@ -64,7 +64,7 @@ export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
   @Post('upload-proof')
-  @Roles('kasir')
+  @Roles('owner')
   @UseInterceptors(
     FileInterceptor('paymentProof', {
       storage: diskStorage({
@@ -113,7 +113,7 @@ export class PurchasesController {
   }
 
   @Delete('remove-product-image')
-  @Roles('kasir')
+  @Roles('owner')
   async removeProductImage(
     @Query('filename') filename: string,
     @Res() res: Response,
@@ -126,7 +126,7 @@ export class PurchasesController {
     }
   }
 
-  @Roles('kasir')
+  @Roles('owner')
   @Delete('remove-proof')
   async removePaymentProof(
     @Query('id') id?: string,
@@ -145,7 +145,7 @@ export class PurchasesController {
   }
 
   @Post('upload-product-image')
-  @Roles('kasir')
+  @Roles('owner')
   @UseInterceptors(
     FileInterceptor('productImage', {
       storage: diskStorage({
@@ -194,7 +194,7 @@ export class PurchasesController {
   }
 
   @Post()
-  @Roles('kasir')
+  @Roles('owner')
   async create(
     @Body() createPurchaseDto: CreatePurchaseDto,
     @Res() res: Response,
@@ -214,7 +214,7 @@ export class PurchasesController {
   }
 
   @Get('transaction-code')
-  @Roles('kasir')
+  @Roles('owner')
   async findTransactionCode(@Res() res: Response) {
     try {
       const item = await this.purchasesService.findLastOne();
@@ -234,43 +234,13 @@ export class PurchasesController {
     @Query('page') page = '1',
     @Query('limit') limit = '10',
     @Query('search') search = '',
+    @Query('startDate') startDate = '',
+    @Query('endDate') endDate = '',
     @Res() res: Response,
   ) {
     try {
       const currentPage = Math.max(Number(page) || 1, 1);
       const perPage = Math.min(Math.max(Number(limit) || 10, 1), 100);
-      const { items, meta } = await this.purchasesService.findAll(
-        currentPage,
-        perPage,
-        search,
-      );
-      return successResponse(
-        res,
-        'Purchases retrieved successfully',
-        items,
-        meta,
-      );
-    } catch (error) {
-      return handleErrorResponse(res, error);
-    }
-  }
-
-  @Get('export')
-  @Roles('kasir')
-  async export(
-    @Res() res: Response,
-    @Query('search') search?: string,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('format') format?: string,
-  ) {
-    try {
-      const validFormats: ExportFormat[] = ['xlsx', 'csv', 'pdf'];
-      const selectedFormat: ExportFormat = validFormats.includes(
-        format as ExportFormat,
-      )
-        ? (format as ExportFormat)
-        : 'xlsx';
 
       let parsedStartDate: Date | undefined;
       let parsedEndDate: Date | undefined;
@@ -292,11 +262,49 @@ export class PurchasesController {
         throw new BadRequestException('Invalid startDate or endDate');
       }
 
-      const items = await this.purchasesService.findForExport(
+      const { items, meta } = await this.purchasesService.findAll(
+        currentPage,
+        perPage,
         search,
         parsedStartDate,
         parsedEndDate,
       );
+      return successResponse(
+        res,
+        'Purchases retrieved successfully',
+        items,
+        meta,
+      );
+    } catch (error) {
+      return handleErrorResponse(res, error);
+    }
+  }
+
+  @Get('export')
+  @Roles('kasir', 'owner')
+  async export(
+    @Res() res: Response,
+    @Query('ids') ids?: string | string[],
+    @Query('format') format?: string,
+  ) {
+    try {
+      const validFormats: ExportFormat[] = ['xlsx', 'csv', 'pdf'];
+      const selectedFormat: ExportFormat = validFormats.includes(
+        format as ExportFormat,
+      )
+        ? (format as ExportFormat)
+        : 'xlsx';
+
+      const idsList = (Array.isArray(ids) ? ids : [ids])
+        .flatMap((value) => value?.split(',') ?? [])
+        .map((value) => value.trim())
+        .filter(Boolean);
+
+      if (idsList.length === 0) {
+        throw new BadRequestException('At least one purchase id is required');
+      }
+
+      const items = await this.purchasesService.findForExport(idsList);
 
       const fields: ExportField<PurchaseExportItem>[] = [
         { header: 'ID', key: 'id', width: 40 },
@@ -382,7 +390,7 @@ export class PurchasesController {
   }
 
   @Put(':id')
-  @Roles('kasir')
+  @Roles('owner')
   async update(
     @Param('id') id: string,
     @Body() updatePurchaseDto: UpdatePurchaseDto,
@@ -400,7 +408,7 @@ export class PurchasesController {
   }
 
   @Delete(':id')
-  @Roles('kasir')
+  @Roles('owner')
   async remove(@Param('id') id: string, @Res() res: Response) {
     try {
       const removed = await this.purchasesService.remove(id);

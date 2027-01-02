@@ -231,40 +231,42 @@ describe('PurchasesService', () => {
         },
       });
     });
+
+    it('harus menggabungkan search dan rentang tanggal pada findMany dan count', async () => {
+      const start = new Date('2026-12-01');
+      const end = new Date('2026-12-31');
+      const expectedWhere = {
+        OR: [
+          { code: { contains: 'budi', mode: 'insensitive' } },
+          { buyerName: { contains: 'budi', mode: 'insensitive' } },
+        ],
+        date: { gte: start, lte: end },
+      };
+
+      await service.findAll(1, 10, 'budi', start, end);
+
+      expect(prisma.purchases.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expectedWhere }),
+      );
+      expect(prisma.purchases.count).toHaveBeenCalledWith({
+        where: expectedWhere,
+      });
+    });
   });
 
   describe('findForExport', () => {
-    it('harus menggabungkan search dan rentang tanggal', async () => {
+    it('harus memfilter purchase berdasarkan daftar id', async () => {
       prisma.purchases.findMany.mockResolvedValue([mockPurchase]);
 
-      const result = await service.findForExport('PR', '2026-12-01', '2026-12-31');
+      const result = await service.findForExport([purchaseId, 'other-id']);
 
       expect(prisma.purchases.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            OR: [
-              { code: { contains: 'PR', mode: 'insensitive' } },
-              { buyerName: { contains: 'PR', mode: 'insensitive' } },
-            ],
-            date: {
-              gte: new Date('2026-12-01').toISOString(),
-              lte: new Date('2026-12-31').toISOString(),
-            },
-          },
+          where: { id: { in: [purchaseId, 'other-id'] } },
           orderBy: { date: 'desc' },
         }),
       );
       expect(result).toEqual([mockPurchase]);
-    });
-
-    it('harus tanpa where tanggal saat startDate/endDate kosong', async () => {
-      prisma.purchases.findMany.mockResolvedValue([]);
-
-      await service.findForExport();
-
-      expect(prisma.purchases.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
-      );
     });
   });
 
